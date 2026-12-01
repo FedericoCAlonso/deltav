@@ -6,10 +6,11 @@ import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoCircuitoVm } from '../../viewmodel/circuito-vm.js';
 import '../components/chips-seccion.js';
+import { iconoAdvertencia, iconoCheck, iconoGuardar, iconoInfo } from '../components/iconos.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
- * Identificador de campo numérico editable mediante el teclado anclado inferior.
+ * Solicitud para abrir el teclado numérico inferior.
  */
 interface SolicitudTeclado {
   readonly etiqueta: string;
@@ -20,8 +21,16 @@ interface SolicitudTeclado {
 }
 
 /**
- * Vista declarativa de configuración del circuito y cálculo esperado de lazo y caída de tensión.
- * Sigue distribución de alcance del pulgar: resultados e intervalos arriba; controles y acciones abajo.
+ * Pestaña activa del selector compacto de secciones independientes (Fase, Neutro o Tierra).
+ */
+type ConductorEditando = 'fase' | 'neutro' | 'tierra';
+
+/**
+ * Vista Material 3 de Circuito:
+ * - Arriba: tarjeta elevada con lectura principal de ΔV y R de lazo (con/sin temperatura),
+ *   fácil de leer de un vistazo sosteniendo el instrumento.
+ * - Abajo (zona del pulgar): selector compacto de secciones independientes F/N/PE,
+ *   rango de largo/temperatura/corriente en campos M3 y acción primaria de 56 dp.
  */
 export class IebaVistaCircuito extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -29,10 +38,12 @@ export class IebaVistaCircuito extends LitElement {
     appVm: { attribute: false },
     mano: { type: String },
     estadoCircuito: { state: true },
+    conductorEditando: { state: true },
+    mostrarSinTemp: { state: true },
     hojaSesionesAbierta: { state: true },
   };
 
-  /** Estilos Material 3 responsivos y legibles bajo sol directo. */
+  /** Estilos Material 3 limpios y compactos para operación con una mano. */
   static override styles = [
     RESET_SHADOW_CSS,
     css`
@@ -44,142 +55,160 @@ export class IebaVistaCircuito extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 14px;
-        padding-bottom: 24px;
+        padding-bottom: 16px;
       }
 
-      .panel-resultados {
+      /* Tarjeta Hero de resultados arriba */
+      .hero {
         padding: 16px;
         border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-primary-container);
-        color: var(--md-sys-color-on-primary-container);
-        border: 2px solid var(--md-sys-color-primary);
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .grilla-kpi {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 10px;
-      }
-
-      .kpi {
-        padding: 10px 12px;
-        border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        border: 1px solid var(--md-sys-color-outline-variant);
-      }
-
-      .kpi-etiqueta {
-        display: block;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: var(--md-sys-color-on-surface-variant);
-      }
-
-      .kpi-valor {
-        display: block;
-        margin-top: 2px;
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 1.05rem;
-        font-weight: 800;
-      }
-
-      .sub {
-        display: block;
-        font-size: 0.8rem;
-        color: var(--md-sys-color-on-surface-variant);
-        margin-top: 2px;
-      }
-
-      .aviso {
-        padding: 10px 12px;
-        border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-warn-container);
-        color: var(--md-sys-color-on-warn-container);
-        border: 1px solid var(--md-sys-color-warn);
-        font-size: 0.88rem;
-        font-weight: 600;
-      }
-
-      .error {
-        padding: 10px 12px;
-        border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-error-container);
-        color: var(--md-sys-color-on-error-container);
-        border: 1px solid var(--md-sys-color-error);
-        font-size: 0.9rem;
-        font-weight: 700;
-      }
-
-      .tarjeta {
-        padding: 14px;
-        border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-surface-container-low);
+        background: var(--md-sys-color-surface-container-lowest);
+        box-shadow: var(--md-sys-elevation-1);
         border: 1px solid var(--md-sys-color-outline-variant);
         display: flex;
         flex-direction: column;
         gap: 12px;
       }
 
-      h2,
-      h3 {
-        margin: 0;
-        font-size: 1rem;
+      .hero-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
       }
 
-      .segmentado {
+      .grilla-hero {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: var(--ieba-touch-gap);
+        gap: 10px;
       }
 
-      .grilla-campos {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-        gap: var(--ieba-touch-gap);
-      }
-
-      button {
-        font-family: var(--md-sys-typescale-font);
-        min-height: var(--ieba-touch-min);
-        padding: 8px 12px;
+      .metrica-principal {
+        padding: 12px;
         border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
+
+      .metrica-secundaria {
+        padding: 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container);
         color: var(--md-sys-color-on-surface);
+      }
+
+      .metrica-etiqueta {
+        display: block;
+        font-size: var(--md-sys-typescale-label-medium-size);
+        font-weight: 600;
+        opacity: 0.85;
+      }
+
+      .metrica-valor {
+        display: block;
+        margin-top: 2px;
+        font-size: 1.28rem;
         font-weight: 700;
-        font-size: 0.92rem;
-        cursor: pointer;
-        touch-action: manipulation;
+        letter-spacing: -0.01em;
       }
 
-      button.activo {
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
+      .metrica-sub {
+        display: block;
+        margin-top: 2px;
+        font-size: 0.8rem;
+        opacity: 0.85;
       }
 
-      .btn-campo {
+      .tira-conductores {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container-low);
+        font-size: 0.82rem;
+      }
+
+      .tira-conductores span {
+        display: block;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.74rem;
+      }
+
+      .tira-conductores strong {
+        font-weight: 700;
+      }
+
+      .hero-acciones {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      /* Selector compacto de 3 conductores independientes */
+      .selector-conductores {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .tab-conductor {
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
+        align-items: center;
         justify-content: center;
-        min-height: var(--ieba-touch-primary);
-        text-align: left;
+        gap: 2px;
+        min-height: 54px;
+        padding: 6px 8px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background-color var(--md-sys-motion-fast) var(--md-sys-motion-standard),
+          border-color var(--md-sys-motion-fast) var(--md-sys-motion-standard);
       }
 
-      .btn-campo small {
-        font-size: 0.76rem;
+      .tab-conductor small {
+        font-size: var(--md-sys-typescale-label-medium-size);
         color: var(--md-sys-color-on-surface-variant);
         font-weight: 600;
       }
 
-      .btn-campo span {
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 1.05rem;
+      .tab-conductor strong {
+        font-size: 0.96rem;
+        font-weight: 700;
+      }
+
+      .tab-conductor.activo {
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+        border: 2px solid var(--md-sys-color-primary);
+      }
+
+      .tab-conductor.activo small {
+        color: var(--md-sys-color-on-primary-container);
+      }
+
+      .tab-conductor.alerta {
+        border-color: var(--md-sys-color-warn);
+      }
+
+      .grilla-campos {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--ieba-touch-gap);
+      }
+
+      @media (min-width: 600px) {
+        .grilla-campos {
+          grid-template-columns: repeat(3, 1fr);
+        }
       }
 
       .fila-acciones {
@@ -192,31 +221,37 @@ export class IebaVistaCircuito extends LitElement {
         flex-direction: row-reverse;
       }
 
-      .btn-primario {
+      .btn-grow {
         flex: 2;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
-        font-size: 1rem;
       }
 
-      .btn-secundario {
+      .btn-sec {
         flex: 1;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-secondary-container);
-        color: var(--md-sys-color-on-secondary-container);
       }
 
-      input[type='text'] {
-        width: 100%;
-        min-height: var(--ieba-touch-min);
-        padding: 8px 12px;
+      details.mas-params {
         border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
         background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-size: 1rem;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        padding: 4px 12px;
+      }
+
+      details.mas-params summary {
+        display: flex;
+        align-items: center;
+        min-height: var(--ieba-touch-min);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        color: var(--md-sys-color-primary);
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .contenido-mas {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 4px 0 12px;
       }
 
       .item-sesion {
@@ -224,8 +259,9 @@ export class IebaVistaCircuito extends LitElement {
         justify-content: space-between;
         align-items: center;
         gap: 8px;
-        padding: 10px;
+        padding: 12px;
         border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container-lowest);
         border: 1px solid var(--md-sys-color-outline-variant);
         margin-bottom: 8px;
       }
@@ -238,6 +274,10 @@ export class IebaVistaCircuito extends LitElement {
   declare mano: ManoDominante;
   /** Instantánea reactiva del ViewModel de circuito. */
   declare estadoCircuito: EstadoCircuitoVm | null;
+  /** Conductor cuya sección se está editando en el selector compacto de chips. */
+  declare conductorEditando: ConductorEditando;
+  /** Alterna el foco principal de la tarjeta hero entre con temperatura y 20 °C nominal. */
+  declare mostrarSinTemp: boolean;
   /** Controla la hoja inferior de sesiones guardadas. */
   declare hojaSesionesAbierta: boolean;
 
@@ -250,6 +290,8 @@ export class IebaVistaCircuito extends LitElement {
     this.appVm = null;
     this.mano = 'derecha';
     this.estadoCircuito = null;
+    this.conductorEditando = 'fase';
+    this.mostrarSinTemp = false;
     this.hojaSesionesAbierta = false;
   }
 
@@ -315,99 +357,136 @@ export class IebaVistaCircuito extends LitElement {
     });
   }
 
-  /** Renderiza resultados esperados arriba y controles en zona de pulgar abajo. */
+  /** Renderiza la vista Material 3 de circuito optimizada para una sola mano. */
   override render(): TemplateResult {
     const est = this.estadoCircuito;
     const vm = this.appVm;
     if (!est || !vm) {
-      return html`<div class="contenedor">Cargando circuito…</div>`;
+      return html`<div class="contenedor"><p class="m3-body">Cargando circuito…</p></div>`;
     }
 
     const p = est.parametros;
     const res = est.resultado;
     const sesiones = vm.estado.obtener().sesiones;
+    const bloque = res
+      ? this.mostrarSinTemp
+        ? res.sinCorreccionTemperatura
+        : res.conCorreccionTemperatura
+      : null;
+
+    const etiquetaChipActiva =
+      this.conductorEditando === 'fase'
+        ? 'Sección de Fase'
+        : this.conductorEditando === 'neutro'
+          ? 'Sección de Neutro'
+          : 'Sección de Tierra (PE)';
+    const valorSeccionActiva =
+      this.conductorEditando === 'fase'
+        ? p.seccionFaseMm2
+        : this.conductorEditando === 'neutro'
+          ? p.seccionNeutroMm2
+          : p.seccionTierraMm2;
 
     return html`
       <div class="contenedor">
-        <!-- ZONA SUPERIOR: RESULTADOS Y LECTURAS ESPERADAS -->
-        <section class="panel-resultados" aria-label="Resultados esperados del circuito">
-          <h2>Esperado según circuito</h2>
+        <!-- ZONA SUPERIOR: LECTURA HERO MATERIAL 3 -->
+        <section class="hero" aria-label="Resultados esperados del circuito">
+          <div class="hero-top">
+            <h2 class="m3-title-medium">Esperado según circuito</h2>
+            <div class="m3-segmented" role="group" aria-label="Régimen térmico mostrado">
+              <button
+                type="button"
+                aria-pressed=${!this.mostrarSinTemp ? 'true' : 'false'}
+                @click=${() => {
+                  this.mostrarSinTemp = false;
+                }}
+              >
+                ${!this.mostrarSinTemp ? iconoCheck() : null} Con temp.
+              </button>
+              <button
+                type="button"
+                aria-pressed=${this.mostrarSinTemp ? 'true' : 'false'}
+                @click=${() => {
+                  this.mostrarSinTemp = true;
+                }}
+              >
+                ${this.mostrarSinTemp ? iconoCheck() : null} 20 °C
+              </button>
+            </div>
+          </div>
+
+          ${est.errores.map(
+            (e) => html`<div class="m3-banner error" role="alert">${iconoAdvertencia()} ${e}</div>`,
+          )}
           ${
-            est.errores.length > 0
-              ? est.errores.map((e) => html`<div class="error" role="alert">${e}</div>`)
-              : null
-          }
-          ${
-            res
+            res && bloque
               ? html`
-                  <div class="grilla-kpi">
-                    <div class="kpi">
-                      <span class="kpi-etiqueta">Caída de tensión (con temp.)</span>
-                      <span class="kpi-valor">
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.caidaTensionV, 'V')}
+                  <div class="grilla-hero">
+                    <div class="metrica-principal">
+                      <span class="metrica-etiqueta">Caída de tensión (ΔV)</span>
+                      <span class="metrica-valor m3-num">
+                        ${formatearRangoIntervaloAr(bloque.caidaTensionV, 'V')}
                       </span>
-                      <span class="sub">
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.caidaTensionPorcentaje, '%')}
-                        · sin temp.:
-                        ${formatearRangoIntervaloAr(res.sinCorreccionTemperatura.caidaTensionV, 'V')}
-                        (${formatearRangoIntervaloAr(res.sinCorreccionTemperatura.caidaTensionPorcentaje, '%')})
-                      </span>
-                    </div>
-
-                    <div class="kpi">
-                      <span class="kpi-etiqueta">
-                        ${p.sistema === 'monofasico' ? 'Lazo Línea y Neutro' : 'Lazo Línea-Línea / L-N'}
-                      </span>
-                      <span class="kpi-valor">
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.lazoFaseNeutroOhm, 'Ω')}
-                      </span>
-                      <span class="sub">
-                        Sin temp.:
-                        ${formatearRangoIntervaloAr(res.sinCorreccionTemperatura.lazoFaseNeutroOhm, 'Ω')}
+                      <span class="metrica-sub m3-num">
+                        ${formatearRangoIntervaloAr(bloque.caidaTensionPorcentaje, '%')}
+                        ${
+                          !this.mostrarSinTemp
+                            ? `· 20 °C: ${formatearRangoIntervaloAr(res.sinCorreccionTemperatura.caidaTensionV, 'V')}`
+                            : ''
+                        }
                       </span>
                     </div>
 
-                    <div class="kpi">
-                      <span class="kpi-etiqueta">Lazo Fase y Tierra</span>
-                      <span class="kpi-valor">
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.lazoFaseTierraOhm, 'Ω')}
+                    <div class="metrica-secundaria">
+                      <span class="metrica-etiqueta">
+                        ${p.sistema === 'monofasico' ? 'Lazo Línea–Neutro' : 'Lazo L1–N (ida+vuelta)'}
                       </span>
-                      <span class="sub">
-                        Neutro y Tierra:
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.lazoNeutroTierraOhm, 'Ω')}
+                      <span class="metrica-valor m3-num">
+                        ${formatearRangoIntervaloAr(bloque.lazoFaseNeutroOhm, 'Ω')}
                       </span>
-                    </div>
-
-                    <div class="kpi">
-                      <span class="kpi-etiqueta">Por conductor (con temp.)</span>
-                      <span class="sub">
-                        Fase:
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.porConductor.fase, 'Ω')}
-                      </span>
-                      <span class="sub">
-                        Neutro:
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.porConductor.neutro, 'Ω')}
-                      </span>
-                      <span class="sub">
-                        Tierra:
-                        ${formatearRangoIntervaloAr(res.conCorreccionTemperatura.porConductor.tierra, 'Ω')}
+                      <span class="metrica-sub m3-num">
+                        F–PE: ${formatearRangoIntervaloAr(bloque.lazoFaseTierraOhm, 'Ω')}
                       </span>
                     </div>
                   </div>
 
-                  ${res.avisos.map((aviso) => html`<div class="aviso">${aviso}</div>`)}
+                  <div class="tira-conductores m3-num">
+                    <div>
+                      <span>Fase (${formatearNumeroAr(p.seccionFaseMm2, 1)} mm²)</span>
+                      <strong>${formatearRangoIntervaloAr(bloque.porConductor.fase, 'Ω')}</strong>
+                    </div>
+                    <div>
+                      <span>Neutro (${formatearNumeroAr(p.seccionNeutroMm2, 1)} mm²)</span>
+                      <strong>${formatearRangoIntervaloAr(bloque.porConductor.neutro, 'Ω')}</strong>
+                    </div>
+                    <div>
+                      <span>Tierra (${formatearNumeroAr(p.seccionTierraMm2, 1)} mm²)</span>
+                      <strong>${formatearRangoIntervaloAr(bloque.porConductor.tierra, 'Ω')}</strong>
+                    </div>
+                  </div>
 
-                  <div class=${`fila-acciones ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
+                  ${
+                    res.tierraMenorQueActivos
+                      ? html`
+                          <div class="m3-banner warn">
+                            ${iconoAdvertencia()}
+                            <span>${res.avisos[0]}</span>
+                          </div>
+                        `
+                      : null
+                  }
+
+                  <div class="hero-acciones">
                     <button
                       type="button"
-                      class="btn-secundario"
+                      class="m3-btn m3-btn-text"
                       @click=${() => this.verTransparencia(res.transparencia)}
                     >
-                      Fórmulas y supuestos
+                      ${iconoInfo()} Fórmulas y supuestos
                     </button>
                     <button
                       type="button"
-                      class="btn-secundario"
+                      class="m3-btn m3-btn-tonal"
                       @click=${() => {
                         this.hojaSesionesAbierta = true;
                       }}
@@ -420,101 +499,109 @@ export class IebaVistaCircuito extends LitElement {
           }
         </section>
 
-        <!-- ZONA MEDIA/INFERIOR: ENTRADAS DE CIRCUITO -->
-        <section class="tarjeta" aria-label="Sistema, material y secciones independientes">
-          <h3>Circuito y secciones independientes</h3>
-
-          <label>
-            <span class="kpi-etiqueta">Nombre de obra / circuito</span>
-            <input
-              type="text"
-              .value=${est.nombreSesion}
-              @input=${(ev: Event) => {
-                const input = ev.target as HTMLInputElement;
-                vm.circuitoVm.cambiarNombreSesion(input.value);
-              }}
-              aria-label="Nombre de obra o circuito"
-            />
-          </label>
-
-          <div class="segmentado" role="group" aria-label="Sistema eléctrico">
+        <!-- SECCIONES INDEPENDIENTES + SISTEMA/MATERIAL -->
+        <section class="m3-card" aria-label="Sistema, material y secciones independientes">
+          <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
             <button
               type="button"
-              class=${p.sistema === 'monofasico' ? 'activo' : ''}
               aria-pressed=${p.sistema === 'monofasico' ? 'true' : 'false'}
               @click=${() => vm.circuitoVm.cambiarSistema('monofasico')}
             >
-              Monofásico
+              ${p.sistema === 'monofasico' ? iconoCheck() : null} Monofásico
             </button>
             <button
               type="button"
-              class=${p.sistema === 'trifasico' ? 'activo' : ''}
               aria-pressed=${p.sistema === 'trifasico' ? 'true' : 'false'}
               @click=${() => vm.circuitoVm.cambiarSistema('trifasico')}
             >
-              Trifásico
+              ${p.sistema === 'trifasico' ? iconoCheck() : null} Trifásico
             </button>
           </div>
 
-          <div class="segmentado" role="group" aria-label="Material conductor">
+          <div class="m3-segmented" role="group" aria-label="Material conductor">
             <button
               type="button"
-              class=${p.material === 'cobre' ? 'activo' : ''}
               aria-pressed=${p.material === 'cobre' ? 'true' : 'false'}
               @click=${() => vm.circuitoVm.cambiarMaterial('cobre')}
             >
-              Cobre (Cu)
+              ${p.material === 'cobre' ? iconoCheck() : null} Cobre (Cu)
             </button>
             <button
               type="button"
-              class=${p.material === 'aluminio' ? 'activo' : ''}
               aria-pressed=${p.material === 'aluminio' ? 'true' : 'false'}
               @click=${() => vm.circuitoVm.cambiarMaterial('aluminio')}
             >
-              Aluminio (Al)
+              ${p.material === 'aluminio' ? iconoCheck() : null} Aluminio (Al)
+            </button>
+          </div>
+
+          <div class="selector-conductores" role="group" aria-label="Elegir conductor a editar">
+            <button
+              type="button"
+              class=${`tab-conductor ${this.conductorEditando === 'fase' ? 'activo' : ''}`}
+              aria-pressed=${this.conductorEditando === 'fase' ? 'true' : 'false'}
+              @click=${() => {
+                this.conductorEditando = 'fase';
+              }}
+            >
+              <small>Fase</small>
+              <strong class="m3-num">${formatearNumeroAr(p.seccionFaseMm2, 1)} mm²</strong>
+            </button>
+            <button
+              type="button"
+              class=${`tab-conductor ${this.conductorEditando === 'neutro' ? 'activo' : ''}`}
+              aria-pressed=${this.conductorEditando === 'neutro' ? 'true' : 'false'}
+              @click=${() => {
+                this.conductorEditando = 'neutro';
+              }}
+            >
+              <small>Neutro</small>
+              <strong class="m3-num">${formatearNumeroAr(p.seccionNeutroMm2, 1)} mm²</strong>
+            </button>
+            <button
+              type="button"
+              class=${`tab-conductor ${this.conductorEditando === 'tierra' ? 'activo' : ''} ${res?.tierraMenorQueActivos ? 'alerta' : ''}`}
+              aria-pressed=${this.conductorEditando === 'tierra' ? 'true' : 'false'}
+              @click=${() => {
+                this.conductorEditando = 'tierra';
+              }}
+            >
+              <small>Tierra (PE)</small>
+              <strong class="m3-num">${formatearNumeroAr(p.seccionTierraMm2, 1)} mm²</strong>
             </button>
           </div>
 
           <ieba-chips-seccion
-            etiqueta="Sección de Fase"
-            .valorActual=${p.seccionFaseMm2}
-            @seleccionar=${(ev: CustomEvent<{ valor: number }>) =>
-              vm.circuitoVm.establecerSeccionFase(ev.detail.valor)}
-            @personalizar=${() =>
-              this.editarCampo('Sección de Fase', 'mm²', p.seccionFaseMm2, 'seccionFaseMm2')}
-          ></ieba-chips-seccion>
-
-          <ieba-chips-seccion
-            etiqueta="Sección de Neutro"
-            .valorActual=${p.seccionNeutroMm2}
-            @seleccionar=${(ev: CustomEvent<{ valor: number }>) =>
-              vm.circuitoVm.establecerSeccionNeutro(ev.detail.valor)}
-            @personalizar=${() =>
-              this.editarCampo('Sección de Neutro', 'mm²', p.seccionNeutroMm2, 'seccionNeutroMm2')}
-          ></ieba-chips-seccion>
-
-          <ieba-chips-seccion
-            etiqueta="Sección de Tierra (PE)"
-            .valorActual=${p.seccionTierraMm2}
-            @seleccionar=${(ev: CustomEvent<{ valor: number }>) =>
-              vm.circuitoVm.establecerSeccionTierra(ev.detail.valor)}
-            @personalizar=${() =>
-              this.editarCampo(
-                'Sección de Tierra (PE)',
-                'mm²',
-                p.seccionTierraMm2,
-                'seccionTierraMm2',
-              )}
+            .etiqueta=${etiquetaChipActiva}
+            .valorActual=${valorSeccionActiva}
+            @seleccionar=${(ev: CustomEvent<{ valor: number }>) => {
+              if (this.conductorEditando === 'fase') {
+                vm.circuitoVm.establecerSeccionFase(ev.detail.valor);
+              } else if (this.conductorEditando === 'neutro') {
+                vm.circuitoVm.establecerSeccionNeutro(ev.detail.valor);
+              } else {
+                vm.circuitoVm.establecerSeccionTierra(ev.detail.valor);
+              }
+            }}
+            @personalizar=${() => {
+              const clave: keyof ParametrosCircuito =
+                this.conductorEditando === 'fase'
+                  ? 'seccionFaseMm2'
+                  : this.conductorEditando === 'neutro'
+                    ? 'seccionNeutroMm2'
+                    : 'seccionTierraMm2';
+              this.editarCampo(etiquetaChipActiva, 'mm²', valorSeccionActiva, clave);
+            }}
           ></ieba-chips-seccion>
         </section>
 
-        <!-- ZONA DE PULGAR: RANGOS Y ACCIONES PRIMARIAS -->
-        <section class="tarjeta" aria-label="Rango de largo, temperatura y carga">
-          <h3>Largo (rango), temperatura y carga</h3>
+        <!-- ZONA DE PULGAR: RANGO DE LARGO, TEMPERATURA, CARGA Y CTA -->
+        <section class="m3-card" aria-label="Rango de largo, temperatura y carga">
+          <h3 class="m3-title-small">Largo (rango), temperatura y carga</h3>
           <div class="grilla-campos">
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() => this.editarCampo('Largo mínimo', 'm', p.largoMinM, 'largoMinM')}
             >
               <small>Largo mínimo</small>
@@ -522,7 +609,7 @@ export class IebaVistaCircuito extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() => this.editarCampo('Largo máximo', 'm', p.largoMaxM, 'largoMaxM')}
             >
               <small>Largo máximo</small>
@@ -530,7 +617,7 @@ export class IebaVistaCircuito extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarCampo(
                   'Temperatura mínima',
@@ -545,7 +632,7 @@ export class IebaVistaCircuito extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarCampo(
                   'Temperatura máxima',
@@ -560,7 +647,7 @@ export class IebaVistaCircuito extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() => this.editarCampo('Corriente de carga', 'A', p.corrienteA, 'corrienteA')}
             >
               <small>Corriente (I)</small>
@@ -568,50 +655,78 @@ export class IebaVistaCircuito extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarCampo('Tensión nominal', 'V', p.tensionNominalV, 'tensionNominalV')}
             >
               <small>Tensión nominal</small>
               <span>${formatearNumeroAr(p.tensionNominalV, 0)} V</span>
             </button>
-            <button
-              type="button"
-              class="btn-campo"
-              @click=${() => this.editarCampo('Factor de potencia cos(φ)', '', p.cosPhi, 'cosPhi')}
-            >
-              <small>cos(φ)</small>
-              <span>${formatearNumeroAr(p.cosPhi, 2)}</span>
-            </button>
-            <button
-              type="button"
-              class="btn-campo"
-              @click=${() =>
-                this.editarCampo(
-                  'Tolerancia de sección',
-                  '%',
-                  p.toleranciaSeccionPorcentaje,
-                  'toleranciaSeccionPorcentaje',
-                )}
-            >
-              <small>Incertidumbre sección</small>
-              <span>±${formatearNumeroAr(p.toleranciaSeccionPorcentaje, 1)} %</span>
-            </button>
+          </div>
+
+          <details class="mas-params">
+            <summary>Más parámetros (nombre de obra, cos φ, tolerancia)</summary>
+            <div class="contenido-mas">
+              <div class="m3-field-group">
+                <label class="m3-field-label" for="nombre-obra">Nombre de obra / circuito</label>
+                <input
+                  id="nombre-obra"
+                  class="m3-input"
+                  type="text"
+                  .value=${est.nombreSesion}
+                  @input=${(ev: Event) => {
+                    vm.circuitoVm.cambiarNombreSesion((ev.target as HTMLInputElement).value);
+                  }}
+                />
+              </div>
+              <div class="grilla-campos">
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() => this.editarCampo('Factor de potencia cos(φ)', '', p.cosPhi, 'cosPhi')}
+                >
+                  <small>cos(φ)</small>
+                  <span>${formatearNumeroAr(p.cosPhi, 2)}</span>
+                </button>
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.editarCampo(
+                      'Tolerancia de sección',
+                      '%',
+                      p.toleranciaSeccionPorcentaje,
+                      'toleranciaSeccionPorcentaje',
+                    )}
+                >
+                  <small>Incertidumbre sección</small>
+                  <span>±${formatearNumeroAr(p.toleranciaSeccionPorcentaje, 1)} %</span>
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <div class="m3-banner info">
+            ${iconoInfo()}
+            <span>
+              Planificación de medición: no reemplaza ni concluye ensayos de seguridad (aislación,
+              continuidad de PE ni disparo de protecciones).
+            </span>
           </div>
 
           <div class=${`fila-acciones ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
             <button
               type="button"
-              class="btn-secundario"
+              class="m3-btn m3-btn-lg m3-btn-tonal btn-sec"
               @click=${() => {
                 void vm.guardarSesionActual();
               }}
             >
-              Guardar sesión
+              ${iconoGuardar()} Guardar
             </button>
             <button
               type="button"
-              class="btn-primario"
+              class="m3-btn m3-btn-lg m3-btn-filled btn-grow"
               @click=${() => {
                 void vm.navegar('medicion');
               }}
@@ -630,16 +745,15 @@ export class IebaVistaCircuito extends LitElement {
         >
           ${
             sesiones.length === 0
-              ? html`<p>
-                  Todavía no guardaste ninguna sesión. Usá «Guardar sesión» para archivar el
-                  circuito actual.
+              ? html`<p class="m3-body">
+                  Todavía no guardaste ninguna sesión. Usá «Guardar» para archivar este circuito.
                 </p>`
               : sesiones.map(
                   (s) => html`
                     <div class="item-sesion">
                       <div>
                         <strong>${s.nombre}</strong>
-                        <div class="sub">
+                        <div class="m3-body">
                           ${s.circuito.sistema === 'monofasico' ? 'Monofásico' : 'Trifásico'} ·
                           ${formatearNumeroAr(s.circuito.seccionFaseMm2, 1)} mm²
                         </div>
@@ -647,6 +761,7 @@ export class IebaVistaCircuito extends LitElement {
                       <div class="fila-acciones">
                         <button
                           type="button"
+                          class="m3-btn m3-btn-tonal"
                           @click=${() => {
                             void vm.cargarSesionGuardada(s.id);
                             this.hojaSesionesAbierta = false;
@@ -656,6 +771,7 @@ export class IebaVistaCircuito extends LitElement {
                         </button>
                         <button
                           type="button"
+                          class="m3-btn m3-btn-text"
                           @click=${() => {
                             void vm.eliminarSesionGuardada(s.id);
                           }}

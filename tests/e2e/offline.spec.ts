@@ -28,6 +28,13 @@ test.describe('PWA offline, seguridad CSP y adaptación Material 3', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Calculadora eléctrica IEBA' })).toBeVisible();
 
+    // Verifica que el build de producción incluye la política CSP estricta sin bloqueos
+    const cspMeta = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute('content');
+    expect(cspMeta).toContain("script-src 'self'");
+    expect(cspMeta).toContain("style-src 'self'");
+
     // Verifica objetivos táctiles mínimos (>= 48 px en navegación y >= 56 px en botón primario)
     const cajaPrimario = await page
       .getByRole('button', { name: 'Ir a medir lazo →' })

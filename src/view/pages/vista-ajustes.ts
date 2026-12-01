@@ -8,12 +8,13 @@ import type { AppViewModel, EstadoAppVm } from '../../viewmodel/app-vm.js';
 import type { EstadoEvaluacionArcoVm } from '../../viewmodel/evaluacion-arco-vm.js';
 import type { EstadoTablasVm } from '../../viewmodel/tablas-vm.js';
 import '../components/control-arco.js';
+import { iconoAdvertencia, iconoCheck } from '../components/iconos.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
- * Vista declarativa de Ajustes: tema (claro/oscuro/sol directo), mano diestra/zurda,
- * tablas normativas AEA 90364 editables y marcadas «a verificar», umbrales editables,
- * constantes físicas, respaldo JSON offline y banco de pruebas del control en arco experimental.
+ * Vista Material 3 de Ajustes: tema (claro/oscuro/sol directo), mano diestra/zurda,
+ * tablas normativas AEA 90364 editables y marcadas «A verificar», umbrales editables,
+ * constantes físicas, respaldo JSON offline y banco comparativo del control en arco experimental.
  */
 export class IebaVistaAjustes extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -25,7 +26,7 @@ export class IebaVistaAjustes extends LitElement {
     valorArcoEnsayo: { state: true },
   };
 
-  /** Estilos Material 3 legibles con objetivos táctiles >= 48 dp. */
+  /** Estilos Material 3 limpios con tarjetas, botones segmentados y campos Filled. */
   static override styles = [
     RESET_SHADOW_CSS,
     css`
@@ -37,29 +38,7 @@ export class IebaVistaAjustes extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 14px;
-        padding-bottom: 24px;
-      }
-
-      .tarjeta {
-        padding: 14px;
-        border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-surface-container-low);
-        border: 1px solid var(--md-sys-color-outline-variant);
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      h2,
-      h3 {
-        margin: 0;
-        font-size: 1.02rem;
-      }
-
-      p {
-        margin: 0;
-        font-size: 0.9rem;
-        line-height: 1.4;
+        padding-bottom: 16px;
       }
 
       .fila {
@@ -71,94 +50,34 @@ export class IebaVistaAjustes extends LitElement {
 
       .grilla {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        grid-template-columns: repeat(2, 1fr);
         gap: var(--ieba-touch-gap);
       }
 
-      button {
-        font-family: var(--md-sys-typescale-font);
-        min-height: var(--ieba-touch-min);
-        padding: 8px 12px;
+      @media (min-width: 600px) {
+        .grilla {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+
+      .subtarjeta {
+        padding: 14px;
         border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-weight: 700;
-        cursor: pointer;
-        touch-action: manipulation;
-      }
-
-      button.activo {
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
-      }
-
-      .btn-campo {
+        background: var(--md-sys-color-surface-container-lowest);
+        border: 1px solid var(--md-sys-color-outline-variant);
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
-        text-align: left;
-        min-height: var(--ieba-touch-primary);
-      }
-
-      .btn-campo small {
-        font-size: 0.76rem;
-        color: var(--md-sys-color-on-surface-variant);
-      }
-
-      .btn-campo span {
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 0.98rem;
-      }
-
-      .badge-verificar {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: var(--md-sys-shape-full);
-        background: var(--md-sys-color-warn-container);
-        color: var(--md-sys-color-on-warn-container);
-        border: 1px solid var(--md-sys-color-warn);
-        font-size: 0.78rem;
-        font-weight: 800;
-      }
-
-      .badge-ok {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: var(--md-sys-shape-full);
-        background: var(--md-sys-color-ok-container);
-        color: var(--md-sys-color-on-ok-container);
-        border: 1px solid var(--md-sys-color-ok);
-        font-size: 0.78rem;
-        font-weight: 800;
-      }
-
-      input[type='text'] {
-        width: 100%;
-        min-height: var(--ieba-touch-min);
-        padding: 8px 12px;
-        border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-size: 0.92rem;
+        gap: 10px;
       }
 
       .fila-tabla {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 8px;
-        padding: 8px;
+        gap: 10px;
+        padding: 10px 12px;
         border-radius: var(--md-sys-shape-small);
-        background: var(--md-sys-color-surface);
-        border: 1px solid var(--md-sys-color-outline-variant);
-      }
-
-      .mono {
-        font-family: var(--md-sys-typescale-mono);
-        font-weight: 700;
+        background: var(--md-sys-color-surface-container-low);
       }
 
       .oculto {
@@ -242,17 +161,17 @@ export class IebaVistaAjustes extends LitElement {
     );
   }
 
-  /** Exporta la copia de respaldo JSON como descarga local 100 % offline. */
+  /**
+   * Exporta la copia de respaldo JSON mediante Data URI local (100 % offline y compatible
+   * con políticas CSP estrictas en Firefox sin generar bloqueos de `blob:` URL).
+   */
   private async descargarRespaldo(): Promise<void> {
     const json = await this.appVm?.exportarRespaldoJson();
     if (!json) return;
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
     const enlace = document.createElement('a');
-    enlace.href = url;
+    enlace.href = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
     enlace.download = `ieba-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
     enlace.click();
-    URL.revokeObjectURL(url);
     this.appVm?.mostrarSnackbar('Copia de respaldo JSON exportada.');
   }
 
@@ -281,17 +200,20 @@ export class IebaVistaAjustes extends LitElement {
   /** Renderiza una tabla normativa versionada con fuente y estado de verificación. */
   private renderizarTabla(tabla: TablaNormativaVersionada, vm: AppViewModel): TemplateResult {
     return html`
-      <article class="tarjeta">
+      <article class="subtarjeta">
         <div class="fila">
-          <h3>${tabla.nombre} (v${tabla.version})</h3>
-          <span class=${tabla.estado === 'verificado_usuario' ? 'badge-ok' : 'badge-verificar'}>
+          <h3 class="m3-title-small">${tabla.nombre} (v${tabla.version})</h3>
+          <span class=${`m3-badge ${tabla.estado === 'verificado_usuario' ? 'ok' : 'warn'}`}>
+            ${tabla.estado === 'verificado_usuario' ? iconoCheck() : iconoAdvertencia()}
             ${tabla.estado === 'verificado_usuario' ? 'Verificado por usuario' : 'A verificar'}
           </span>
         </div>
 
-        <label>
-          <span>Fuente normativa</span>
+        <div class="m3-field-group">
+          <label class="m3-field-label" for=${`fuente-${tabla.id}`}>Fuente normativa</label>
           <input
+            id=${`fuente-${tabla.id}`}
+            class="m3-input"
             type="text"
             .value=${tabla.fuente}
             @change=${(ev: Event) => {
@@ -299,14 +221,14 @@ export class IebaVistaAjustes extends LitElement {
               void vm.tablasVm.cambiarEstadoVerificacion(tabla.id, tabla.estado, nuevaFuente);
             }}
           />
-        </label>
+        </div>
 
         ${tabla.filas.map(
           (fila) => html`
             <div class="fila-tabla">
               <div>
                 <strong>${fila.etiqueta}</strong>
-                <div class="mono">
+                <div class="m3-body m3-num">
                   ${
                     fila.valor === null
                       ? 'Sin cargar (a verificar)'
@@ -316,6 +238,7 @@ export class IebaVistaAjustes extends LitElement {
               </div>
               <button
                 type="button"
+                class="m3-btn m3-btn-tonal"
                 @click=${() =>
                   this.abrirTeclado(
                     fila.etiqueta,
@@ -334,7 +257,7 @@ export class IebaVistaAjustes extends LitElement {
 
         <button
           type="button"
-          class=${tabla.estado === 'verificado_usuario' ? '' : 'activo'}
+          class=${`m3-btn ${tabla.estado === 'verificado_usuario' ? 'm3-btn-outlined' : 'm3-btn-filled'}`}
           @click=${() => {
             const proximo =
               tabla.estado === 'verificado_usuario' ? 'a_verificar' : 'verificado_usuario';
@@ -351,14 +274,14 @@ export class IebaVistaAjustes extends LitElement {
     `;
   }
 
-  /** Renderiza todas las secciones de configuración, tablas y pruebas experimentales. */
+  /** Renderiza todas las secciones de configuración en estilo Material 3. */
   override render(): TemplateResult {
     const app = this.estadoApp;
     const tablas = this.estadoTablas;
     const evalArco = this.estadoEval;
     const vm = this.appVm;
     if (!app || !tablas || !evalArco || !vm) {
-      return html`<div class="contenedor">Cargando ajustes…</div>`;
+      return html`<div class="contenedor"><p class="m3-body">Cargando ajustes…</p></div>`;
     }
 
     const { ajustes } = app;
@@ -374,55 +297,55 @@ export class IebaVistaAjustes extends LitElement {
 
     return html`
       <div class="contenedor">
-        <!-- APARIENCIA Y UNA SOLA MANO -->
-        <section class="tarjeta" aria-label="Apariencia y uso con una mano">
-          <h2>Pantalla y ergonomía</h2>
-          <div class="fila" role="group" aria-label="Tema visual">
+        <!-- PANTALLA Y ERGONOMÍA -->
+        <section class="m3-card-elevated" aria-label="Apariencia y uso con una mano">
+          <h2 class="m3-title-medium">Pantalla y ergonomía</h2>
+
+          <div class="m3-segmented" role="group" aria-label="Tema visual">
             ${temas.map(
               (t) => html`
                 <button
                   type="button"
-                  class=${ajustes.tema === t.id ? 'activo' : ''}
                   aria-pressed=${ajustes.tema === t.id ? 'true' : 'false'}
                   @click=${() => {
                     void vm.cambiarTema(t.id);
                   }}
                 >
-                  ${t.label}
+                  ${ajustes.tema === t.id ? iconoCheck() : null} ${t.label}
                 </button>
               `,
             )}
           </div>
 
-          <div class="fila" role="group" aria-label="Mano dominante">
+          <div class="m3-segmented" role="group" aria-label="Mano dominante">
             ${manos.map(
               (m) => html`
                 <button
                   type="button"
-                  class=${ajustes.mano === m.id ? 'activo' : ''}
                   aria-pressed=${ajustes.mano === m.id ? 'true' : 'false'}
                   @click=${() => {
                     void vm.cambiarMano(m.id);
                   }}
                 >
-                  ${m.label}
+                  ${ajustes.mano === m.id ? iconoCheck() : null} ${m.label}
                 </button>
               `,
             )}
           </div>
-          <p>
-            Almacenamiento persistente del navegador:
+
+          <p class="m3-body">
+            Almacenamiento persistente:
             <strong>${app.almacenamientoPersistente ? 'Otorgado' : 'Estándar'}</strong>.
           </p>
         </section>
 
-        <!-- CONSTANTES FÍSICAS Y UMBRALES EDITABLES -->
-        <section class="tarjeta" aria-label="Constantes físicas y umbrales de decisión">
-          <h2>Constantes de materiales y umbrales</h2>
+        <!-- CONSTANTES Y UMBRALES -->
+        <section class="m3-card" aria-label="Constantes físicas y umbrales de decisión">
+          <h2 class="m3-title-medium">Constantes de materiales y umbrales</h2>
           <div class="grilla">
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.abrirTeclado(
                   'Resistividad Cobre a 20 °C',
@@ -441,7 +364,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.abrirTeclado(
                   'Coef. temperatura α₂₀ Cobre',
@@ -459,7 +382,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarUmbral(
                   'Margen de compatibilidad',
@@ -475,7 +398,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarUmbral(
                   'Tolerancia relación R_PE/R_F',
@@ -492,7 +415,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarUmbral(
                   'Alerta deriva de puente',
@@ -506,7 +429,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-campo"
+              class="m3-field-btn"
               @click=${() =>
                 this.editarUmbral(
                   'R² mínimo linealidad',
@@ -522,9 +445,9 @@ export class IebaVistaAjustes extends LitElement {
         </section>
 
         <!-- TABLAS NORMATIVAS AEA 90364 -->
-        <section class="tarjeta" aria-label="Tablas normativas versionadas">
-          <h2>Tablas normativas (AEA 90364)</h2>
-          <p>
+        <section class="m3-card" aria-label="Tablas normativas versionadas">
+          <h2 class="m3-title-medium">Tablas normativas (AEA 90364)</h2>
+          <p class="m3-body">
             Esta aplicación no inventa valores normativos. Cada tabla nace marcada como «A
             verificar» hasta que cargues o confirmes los valores desde tu ejemplar vigente.
           </p>
@@ -532,16 +455,15 @@ export class IebaVistaAjustes extends LitElement {
         </section>
 
         <!-- EXPERIMENTAL: CONTROL EN ARCO + EVALUACIÓN COMPARATIVA -->
-        <section class="tarjeta" aria-label="Componente experimental control en arco">
-          <h2>Experimental: control en arco</h2>
-          <p>
-            Desactivado por defecto. Probá primero el ensayo comparativo abajo para medir si mejora
-            o empeora tu velocidad y precisión respecto del teclado numérico antes de usarlo en
-            obra.
+        <section class="m3-card" aria-label="Componente experimental control en arco">
+          <h2 class="m3-title-medium">Experimental: control en arco</h2>
+          <p class="m3-body">
+            Desactivado por defecto. Probá el ensayo comparativo abajo para medir velocidad y error
+            real frente al teclado numérico antes de activarlo en obra.
           </p>
           <button
             type="button"
-            class=${ajustes.controlArcoHabilitado ? 'activo' : ''}
+            class=${`m3-btn ${ajustes.controlArcoHabilitado ? 'm3-btn-filled' : 'm3-btn-tonal'}`}
             aria-pressed=${ajustes.controlArcoHabilitado ? 'true' : 'false'}
             @click=${() => {
               void vm.alternarControlArco(!ajustes.controlArcoHabilitado);
@@ -554,10 +476,11 @@ export class IebaVistaAjustes extends LitElement {
             }
           </button>
 
-          <h3>Prueba comparativa interna (teclado vs arco)</h3>
+          <h3 class="m3-title-small">Prueba comparativa interna (teclado vs arco)</h3>
           <div class="fila">
             <button
               type="button"
+              class="m3-btn m3-btn-outlined"
               @click=${() => {
                 vm.evaluacionArcoVm.iniciarEnsayo('teclado');
                 const obj = vm.evaluacionArcoVm.estado.obtener().valorObjetivo;
@@ -570,6 +493,7 @@ export class IebaVistaAjustes extends LitElement {
             </button>
             <button
               type="button"
+              class="m3-btn m3-btn-outlined"
               @click=${() => {
                 vm.evaluacionArcoVm.iniciarEnsayo('arco');
                 this.valorArcoEnsayo = 0.5;
@@ -582,8 +506,11 @@ export class IebaVistaAjustes extends LitElement {
           ${
             evalArco.enCurso && evalArco.metodoActual === 'arco'
               ? html`
-                  <p class="mono">
-                    Objetivo a ingresar: ${formatearNumeroAr(evalArco.valorObjetivo, 2)} Ω
+                  <p class="m3-num">
+                    <strong
+                      >Objetivo a ingresar: ${formatearNumeroAr(evalArco.valorObjetivo, 2)}
+                      Ω</strong
+                    >
                   </p>
                   <ieba-control-arco
                     etiqueta="Ensayo control en arco"
@@ -614,7 +541,7 @@ export class IebaVistaAjustes extends LitElement {
               : null
           }
 
-          <p class="mono">
+          <p class="m3-body m3-num">
             Teclado (${evalArco.resumen.ensayosTeclado}):
             ${
               evalArco.resumen.tiempoMedioTecladoMs !== null
@@ -622,7 +549,7 @@ export class IebaVistaAjustes extends LitElement {
                 : 'sin ensayos'
             }
           </p>
-          <p class="mono">
+          <p class="m3-body m3-num">
             Arco (${evalArco.resumen.ensayosArco}):
             ${
               evalArco.resumen.tiempoMedioArcoMs !== null
@@ -633,14 +560,19 @@ export class IebaVistaAjustes extends LitElement {
         </section>
 
         <!-- COPIA DE RESPALDO JSON OFFLINE -->
-        <section class="tarjeta" aria-label="Copia de respaldo JSON">
-          <h2>Copia de respaldo offline (JSON)</h2>
+        <section class="m3-card" aria-label="Copia de respaldo JSON">
+          <h2 class="m3-title-medium">Copia de respaldo offline (JSON)</h2>
           <div class="fila">
-            <button type="button" class="activo" @click=${() => void this.descargarRespaldo()}>
+            <button
+              type="button"
+              class="m3-btn m3-btn-filled"
+              @click=${() => void this.descargarRespaldo()}
+            >
               Exportar respaldo JSON
             </button>
             <button
               type="button"
+              class="m3-btn m3-btn-tonal"
               @click=${() => {
                 this.shadowRoot?.querySelector<HTMLInputElement>('#input-importar')?.click();
               }}
@@ -658,16 +590,16 @@ export class IebaVistaAjustes extends LitElement {
         </section>
 
         <!-- ARQUITECTURA MODULAR -->
-        <section class="tarjeta" aria-label="Módulos de la arquitectura">
-          <h2>Módulos de Calculadora eléctrica IEBA</h2>
+        <section class="m3-card" aria-label="Módulos de la arquitectura">
+          <h2 class="m3-title-medium">Módulos de Calculadora eléctrica IEBA</h2>
           ${MODULOS_REGISTRADOS.map(
             (m) => html`
               <div class="fila-tabla">
                 <div>
                   <strong>${m.nombre}</strong>
-                  <p>${m.descripcion}</p>
+                  <p class="m3-body">${m.descripcion}</p>
                 </div>
-                <span class=${m.estado === 'activo' ? 'badge-ok' : 'badge-verificar'}>
+                <span class=${`m3-badge ${m.estado === 'activo' ? 'ok' : 'tonal'}`}>
                   ${m.estado === 'activo' ? 'v1 Activo' : 'Planificado'}
                 </span>
               </div>

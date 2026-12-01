@@ -2,13 +2,12 @@ import { LitElement, css, html, type PropertyDeclarations, type TemplateResult }
 import { formatearNumeroAr } from '../../model/core/formato.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
+import { iconoCheck } from './iconos.js';
 
 /**
- * Componente experimental «control en arco»: deslizador radial que sigue el barrido natural
- * del pulgar desde la esquina inferior según la mano elegida.
- * - Opcional y desactivado por defecto.
- * - Incluye ajuste fino al alejar el dedo del radio nominal del arco.
- * - Semántica completa de slider accesible (ARIA + teclado) y botón visible de alternativa estándar.
+ * Componente experimental «control en arco» Material 3: deslizador radial centrado en la esquina
+ * inferior según la mano elegida, con ajuste fino al alejar el dedo, semántica ARIA slider
+ * completa y botón visible de alternativa estándar.
  */
 export class IebaControlArco extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -34,11 +33,10 @@ export class IebaControlArco extends LitElement {
       .contenedor {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        padding: 12px;
+        gap: 12px;
+        padding: 16px;
         border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-surface-container-low);
-        border: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface-container);
       }
 
       .encabezado {
@@ -50,24 +48,9 @@ export class IebaControlArco extends LitElement {
       }
 
       .valor-grande {
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 1.5rem;
+        font-size: 1.6rem;
         font-weight: 700;
         color: var(--md-sys-color-primary);
-      }
-
-      .insignia {
-        padding: 4px 10px;
-        border-radius: var(--md-sys-shape-full);
-        font-size: 0.78rem;
-        font-weight: 700;
-        background: var(--md-sys-color-tertiary-container);
-        color: var(--md-sys-color-on-tertiary-container);
-      }
-
-      .insignia.fino {
-        background: var(--md-sys-color-primary-container);
-        color: var(--md-sys-color-on-primary-container);
       }
 
       .area-arco {
@@ -91,7 +74,7 @@ export class IebaControlArco extends LitElement {
       .pista {
         fill: none;
         stroke: var(--md-sys-color-surface-container-highest);
-        stroke-width: 24;
+        stroke-width: 22;
         stroke-linecap: round;
       }
 
@@ -105,12 +88,12 @@ export class IebaControlArco extends LitElement {
       .progreso {
         fill: none;
         stroke: var(--md-sys-color-primary);
-        stroke-width: 24;
+        stroke-width: 22;
         stroke-linecap: round;
       }
 
       .pulgar {
-        fill: var(--md-sys-color-on-primary);
+        fill: var(--md-sys-color-surface-container-lowest);
         stroke: var(--md-sys-color-primary);
         stroke-width: 6;
       }
@@ -125,30 +108,8 @@ export class IebaControlArco extends LitElement {
         flex-direction: row-reverse;
       }
 
-      button {
-        min-height: var(--ieba-touch-min);
-        padding: 0 14px;
-        border-radius: var(--md-sys-shape-full);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-weight: 600;
-        cursor: pointer;
-        touch-action: manipulation;
-      }
-
-      .btn-primario {
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
+      .btn-grow {
         flex: 1;
-      }
-
-      .ayuda {
-        margin: 0;
-        font-size: 0.82rem;
-        color: var(--md-sys-color-on-surface-variant);
       }
     `,
   ];
@@ -167,7 +128,7 @@ export class IebaControlArco extends LitElement {
   declare valor: number;
   /** Mano predominante (centra el pivote en esquina inferior derecha o izquierda). */
   declare mano: ManoDominante;
-  /** Indica si el dedo se alejó del arco activando el modo de ajuste fino (x0,1). */
+  /** Indica si el dedo se alejó del arco activando el modo de ajuste fino (×0,1). */
   declare ajusteFinoActivo: boolean;
 
   /** Estado interno de arrastre para modo de ajuste fino relativo. */
@@ -220,11 +181,8 @@ export class IebaControlArco extends LitElement {
     const dx = this.mano === 'derecha' ? pivoteX - evento.clientX : evento.clientX - pivoteX;
     const dy = pivoteY - evento.clientY;
     const radio = Math.hypot(dx, dy);
-    // Ángulo normalizado entre 0 (horizontal) y π/2 (vertical)
     const angulo = Math.min(Math.PI / 2, Math.max(0, Math.atan2(Math.max(0, dy), Math.max(0, dx))));
 
-    // Si el dedo se aleja del radio nominal (140 px) hacia afuera (> 175 px) o hacia adentro (< 95 px),
-    // se activa el modo de ajuste fino (paso / 10 y menor sensibilidad angular).
     const modoFino = radio > 175 || radio < 95;
     this.ajusteFinoActivo = modoFino;
 
@@ -308,7 +266,6 @@ export class IebaControlArco extends LitElement {
     const fraccion = Math.min(1, Math.max(0, (this.valor - this.min) / rango));
     const angulo = fraccion * (Math.PI / 2);
 
-    // Coordenadas SVG (viewBox 0 0 220 220), radio nominal 140
     const cx = this.mano === 'derecha' ? 200 : 20;
     const cy = 200;
     const r = 140;
@@ -338,9 +295,9 @@ export class IebaControlArco extends LitElement {
     return html`
       <div class="contenedor">
         <div class="encabezado">
-          <span class="valor-grande">${textoValor}</span>
-          <span class=${`insignia ${this.ajusteFinoActivo ? 'fino' : ''}`}>
-            ${this.ajusteFinoActivo ? 'Ajuste fino activo (×0,1)' : 'Control en arco (experimental)'}
+          <span class="valor-grande m3-num">${textoValor}</span>
+          <span class=${`m3-badge ${this.ajusteFinoActivo ? 'ok' : 'tonal'}`}>
+            ${this.ajusteFinoActivo ? 'Ajuste fino (×0,1)' : 'Arco experimental'}
           </span>
         </div>
 
@@ -363,19 +320,29 @@ export class IebaControlArco extends LitElement {
             <path class="pista-fino" d=${rutaFino}></path>
             <path class="pista" d=${rutaTotal}></path>
             <path class="progreso" d=${rutaProgreso}></path>
-            <circle class="pulgar" cx=${puntoX.toFixed(1)} cy=${puntoY.toFixed(1)} r="16"></circle>
+            <circle class="pulgar" cx=${puntoX.toFixed(1)} cy=${puntoY.toFixed(1)} r="15"></circle>
           </svg>
         </div>
 
-        <p class="ayuda">
-          Deslizá el pulgar sobre el arco. Alejá el dedo del arco (hacia la línea punteada) para
-          ajuste fino; con teclado usá flechas o Shift+flechas.
+        <p class="m3-body">
+          Deslizá el pulgar sobre el arco; alejalo hacia la línea punteada para ajuste fino. Con
+          teclado: flechas o Shift+flechas.
         </p>
 
         <div class=${`pie ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
-          <button type="button" @click=${this.abrirAlternativaTeclado}>Usar teclado</button>
-          <button type="button" class="btn-primario" @click=${this.confirmar}>
-            Confirmar ${textoValor}
+          <button
+            type="button"
+            class="m3-btn m3-btn-outlined"
+            @click=${this.abrirAlternativaTeclado}
+          >
+            Usar teclado
+          </button>
+          <button
+            type="button"
+            class="m3-btn m3-btn-lg m3-btn-filled btn-grow"
+            @click=${this.confirmar}
+          >
+            ${iconoCheck()} Confirmar ${textoValor}
           </button>
         </div>
       </div>

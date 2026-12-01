@@ -1,5 +1,5 @@
 /**
- * Estilos globales base: tipografía, accesibilidad de foco y reinicio limpio.
+ * Estilos globales base Material 3: tipografía, accesibilidad de foco y motion reducido.
  */
 *,
 *::before,
@@ -15,7 +15,10 @@ body {
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   font-family: var(--md-sys-typescale-font);
+  font-size: 16px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   text-size-adjust: 100%;
 }
 

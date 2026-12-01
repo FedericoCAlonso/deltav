@@ -41,7 +41,8 @@ test.describe('Flujo completo en obra — Circuito, Medición guiada, Equipamien
     await expect(page.getByText('R_i(T) = (ρ_20 · L / S_i)')).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar' }).click();
 
-    // Seleccionar tierra 1,5 mm² (< 2,5 mm²) y verificar aviso
+    // Seleccionar tierra 1,5 mm² (< 2,5 mm²) en el selector compacto de 3 conductores y verificar aviso
+    await page.getByRole('button', { name: /Tierra \(PE\)/ }).click();
     const grupoTierra = page.getByRole('group', { name: 'Sección de Tierra (PE)' });
     await grupoTierra.getByRole('button', { name: '1,5', exact: true }).click();
     await expect(page.locator('ieba-vista-circuito')).toContainText(

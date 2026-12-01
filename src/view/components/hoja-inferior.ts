@@ -1,9 +1,10 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
+import { iconoCerrar } from './iconos.js';
 
 /**
- * Hoja inferior Material 3 (Bottom Sheet) accesible para mostrar detalles,
- * panel de transparencia, historial de calibraciones o selector de sesiones.
+ * Hoja inferior modal Material 3 (Modal Bottom Sheet) accesible para detalles,
+ * panel de transparencia, historial de calibraciones o sesiones guardadas.
  */
 export class IebaHojaInferior extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -12,7 +13,7 @@ export class IebaHojaInferior extends LitElement {
     titulo: { type: String },
   };
 
-  /** Estilos de hoja inferior anclada al borde inferior con desplazamiento interno seguro. */
+  /** Estilos Material 3 con esquinas de 28 dp, elevación nivel 3 y agarre centrado. */
   static override styles = [
     RESET_SHADOW_CSS,
     css`
@@ -23,7 +24,7 @@ export class IebaHojaInferior extends LitElement {
       .fondo {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.48);
+        background: var(--md-sys-color-scrim);
         display: flex;
         align-items: flex-end;
         justify-content: center;
@@ -32,23 +33,23 @@ export class IebaHojaInferior extends LitElement {
 
       .hoja {
         width: 100%;
-        max-width: 640px;
-        max-height: 84dvh;
+        max-width: 600px;
+        max-height: 85dvh;
         display: flex;
         flex-direction: column;
-        background: var(--md-sys-color-surface);
+        background: var(--md-sys-color-surface-container-low);
         color: var(--md-sys-color-on-surface);
         border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
-        border-top: 2px solid var(--md-sys-color-outline-variant);
+        box-shadow: var(--md-sys-elevation-3);
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
 
       .barra-agarre {
-        width: 40px;
+        width: 32px;
         height: 4px;
         border-radius: 2px;
-        background: var(--md-sys-color-outline);
-        margin: 10px auto 4px;
+        background: var(--md-sys-color-outline-variant);
+        margin: 12px auto 4px;
       }
 
       .cabecera {
@@ -56,30 +57,12 @@ export class IebaHojaInferior extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 8px 16px 12px;
+        padding: 4px 12px 12px 20px;
         border-bottom: 1px solid var(--md-sys-color-outline-variant);
       }
 
-      h2 {
-        margin: 0;
-        font-size: 1.1rem;
-        font-weight: 700;
-      }
-
-      .btn-cerrar {
-        min-height: var(--ieba-touch-min);
-        min-width: var(--ieba-touch-min);
-        padding: 0 14px;
-        border-radius: var(--md-sys-shape-full);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface-container-high);
-        color: var(--md-sys-color-on-surface);
-        font-weight: 700;
-        cursor: pointer;
-      }
-
       .contenido {
-        padding: 16px;
+        padding: 16px 20px 24px;
         overflow-y: auto;
       }
     `,
@@ -110,14 +93,14 @@ export class IebaHojaInferior extends LitElement {
     }
   }
 
-  /** Cierra al tocar el fondo oscuro fuera de la hoja. */
+  /** Cierra al tocar el scrim fuera de la hoja. */
   private manejarClickFondo(evento: MouseEvent): void {
     if (evento.target === evento.currentTarget) {
       this.cerrar();
     }
   }
 
-  /** Renderiza la hoja inferior con slot para contenido declarativo. */
+  /** Renderiza la hoja inferior modal Material 3. */
   override render(): TemplateResult {
     return html`
       <div class="raiz-hoja">
@@ -128,8 +111,15 @@ export class IebaHojaInferior extends LitElement {
                   <section class="hoja" role="dialog" aria-modal="true" aria-label=${this.titulo}>
                     <div class="barra-agarre" aria-hidden="true"></div>
                     <div class="cabecera">
-                      <h2>${this.titulo}</h2>
-                      <button type="button" class="btn-cerrar" @click=${this.cerrar}>Cerrar</button>
+                      <h2 class="m3-title-medium">${this.titulo}</h2>
+                      <button
+                        type="button"
+                        class="m3-icon-btn"
+                        aria-label="Cerrar"
+                        @click=${this.cerrar}
+                      >
+                        ${iconoCerrar()}
+                      </button>
                     </div>
                     <div class="contenido">
                       <slot></slot>

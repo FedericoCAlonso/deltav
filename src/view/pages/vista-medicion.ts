@@ -15,15 +15,20 @@ import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoMedicionVm, PasoMedicion } from '../../viewmodel/medicion-vm.js';
 import '../components/control-arco.js';
+import {
+  iconoAdvertencia,
+  iconoAgregar,
+  iconoCerrar,
+  iconoCheck,
+  iconoInfo,
+  iconoPantallaActiva,
+} from '../components/iconos.js';
 import '../components/tarjeta-zona.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
- * Vista declarativa del flujo guiado de medición de pares desenergizados, despeje individual,
- * controles de coherencia y linealidad en varios puntos del recorrido.
- *
- * Incluye atajos gestuales OPCIONALES (deslizar horizontal en la barra inferior lejos de los bordes
- * y pulsación larga para repetir la última lectura), todos con su botón visible equivalente.
+ * Vista Material 3 del flujo guiado de medición de pares desenergizados, despeje individual,
+ * controles de coherencia y linealidad multi-punto.
  */
 export class IebaVistaMedicion extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -41,7 +46,7 @@ export class IebaVistaMedicion extends LitElement {
     nuevoPuntoRes: { state: true },
   };
 
-  /** Estilos Material 3 pensados para uso con una sola mano en obra. */
+  /** Estilos Material 3 para flujo guiado con una sola mano. */
   static override styles = [
     RESET_SHADOW_CSS,
     css`
@@ -53,125 +58,69 @@ export class IebaVistaMedicion extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 14px;
-        padding-bottom: 24px;
+        padding-bottom: 16px;
       }
 
-      .barra-pasos {
+      .barra-superior-med {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .stepper {
+        flex: 1;
         display: flex;
         gap: 6px;
         overflow-x: auto;
-        padding-bottom: 4px;
+        padding-bottom: 2px;
       }
 
-      .paso-btn {
+      .paso-pill {
         flex: 1 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
         min-height: var(--ieba-touch-min);
-        padding: 6px 10px;
+        padding: 0 12px;
         border-radius: var(--md-sys-shape-full);
-        border: 1px solid var(--md-sys-color-outline);
+        border: 1px solid var(--md-sys-color-outline-variant);
         background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-size: 0.84rem;
-        font-weight: 700;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: var(--md-sys-typescale-label-medium-size);
+        font-weight: 600;
         cursor: pointer;
+        touch-action: manipulation;
       }
 
-      .paso-btn.activo {
+      .paso-pill.activo {
         background: var(--md-sys-color-primary);
         color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
+        border-color: transparent;
       }
 
-      .tarjeta {
-        padding: 14px;
+      .paso-pill.listo:not(.activo) {
+        background: var(--md-sys-color-ok-container);
+        color: var(--md-sys-color-on-ok-container);
+        border-color: transparent;
+      }
+
+      .hero-lectura {
+        padding: 16px;
         border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-surface-container-low);
+        background: var(--md-sys-color-surface-container-lowest);
+        box-shadow: var(--md-sys-elevation-1);
         border: 1px solid var(--md-sys-color-outline-variant);
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-
-      .alerta-seguridad {
-        padding: 14px;
-        border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-warn-container);
-        color: var(--md-sys-color-on-warn-container);
-        border: 2px solid var(--md-sys-color-warn);
         display: flex;
         flex-direction: column;
         gap: 10px;
       }
 
-      .alerta-seguridad.confirmada {
-        background: var(--md-sys-color-ok-container);
-        color: var(--md-sys-color-on-ok-container);
-        border-color: var(--md-sys-color-ok);
-      }
-
-      h2,
-      h3 {
-        margin: 0;
-        font-size: 1.02rem;
-      }
-
-      p {
-        margin: 0;
-        font-size: 0.92rem;
-        line-height: 1.4;
-      }
-
-      .fila {
-        display: flex;
-        gap: var(--ieba-touch-gap);
-        flex-wrap: wrap;
-        align-items: center;
-      }
-
-      .fila.zurda {
-        flex-direction: row-reverse;
-      }
-
-      button {
-        font-family: var(--md-sys-typescale-font);
-        min-height: var(--ieba-touch-min);
-        padding: 8px 14px;
-        border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
+      .valor-hero {
+        font-size: 1.55rem;
         font-weight: 700;
-        font-size: 0.92rem;
-        cursor: pointer;
-        touch-action: manipulation;
-      }
-
-      .btn-primario {
-        flex: 2;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
-        font-size: 1rem;
-      }
-
-      .btn-secundario {
-        flex: 1;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-secondary-container);
-        color: var(--md-sys-color-on-secondary-container);
-      }
-
-      select,
-      input[type='text'] {
-        width: 100%;
-        min-height: var(--ieba-touch-min);
-        padding: 8px 12px;
-        border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        font-size: 0.95rem;
+        color: var(--md-sys-color-primary);
+        letter-spacing: -0.02em;
       }
 
       .lecturas-chips {
@@ -185,62 +134,87 @@ export class IebaVistaMedicion extends LitElement {
         align-items: center;
         gap: 6px;
         min-height: var(--ieba-touch-min);
-        padding: 4px 12px;
-        border-radius: var(--md-sys-shape-full);
-        background: var(--md-sys-color-surface-container-highest);
+        padding: 0 12px;
+        border-radius: var(--md-sys-shape-small);
         border: 1px solid var(--md-sys-color-outline-variant);
-        font-family: var(--md-sys-typescale-mono);
-        font-weight: 700;
+        background: var(--md-sys-color-surface-container);
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
       }
 
-      .resumen-mono {
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 1.15rem;
-        font-weight: 800;
+      .fila {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .fila.zurda {
+        flex-direction: row-reverse;
+      }
+
+      .btn-grow {
+        flex: 2;
+      }
+
+      .btn-sec {
+        flex: 1;
       }
 
       .grilla-despeje {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
         gap: 10px;
       }
 
       .caja-cond {
         padding: 12px;
         border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-surface);
-        border: 1px solid var(--md-sys-color-outline-variant);
-      }
-
-      .zona-navegacion-inferior {
-        padding: 12px;
-        border-radius: var(--md-sys-shape-large);
-        background: var(--md-sys-color-surface-container);
+        background: var(--md-sys-color-surface-container-lowest);
         border: 1px solid var(--md-sys-color-outline-variant);
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 4px;
+      }
+
+      .grilla-punto {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--ieba-touch-gap);
+      }
+
+      .zona-pasos-inferior {
+        padding: 12px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
         touch-action: pan-y;
       }
 
       .pista-gesto {
-        font-size: 0.78rem;
+        font-size: var(--md-sys-typescale-label-small-size);
         color: var(--md-sys-color-on-surface-variant);
         text-align: center;
       }
 
-      .aviso {
-        padding: 10px;
+      .item-punto {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
         border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-warn-container);
-        color: var(--md-sys-color-on-warn-container);
-        font-size: 0.86rem;
-        font-weight: 600;
+        background: var(--md-sys-color-surface-container-lowest);
+        border: 1px solid var(--md-sys-color-outline-variant);
       }
 
       .salto {
         color: var(--md-sys-color-error);
-        font-weight: 800;
+        font-weight: 700;
       }
     `,
   ];
@@ -339,10 +313,7 @@ export class IebaVistaMedicion extends LitElement {
     );
   }
 
-  /**
-   * Inicia detección de swipe horizontal OPCIONAL solo si el toque arranca lejos de los bordes
-   * (margen de 36 px) para no interferir con el gesto «atrás» del sistema operativo.
-   */
+  /** Inicia detección de swipe horizontal OPCIONAL lejos de los bordes (36 px). */
   private inicioSwipeBarra(ev: PointerEvent): void {
     const ancho = typeof window !== 'undefined' ? window.innerWidth : 400;
     if (ev.clientX < 36 || ev.clientX > ancho - 36) {
@@ -403,38 +374,49 @@ export class IebaVistaMedicion extends LitElement {
     const ultimaLectura = item.registro.lecturasOhm[item.registro.lecturasOhm.length - 1];
 
     return html`
-      <!-- RESULTADOS ARRIBA -->
+      <!-- LECTURA EN VIVO ARRIBA -->
       <section
-        class="tarjeta"
+        class="hero-lectura"
         aria-label=${`Resultados de ${etiquetaParConductores(item.registro.par)}`}
       >
-        <h2>Medición ${indice + 1}: ${etiquetaParConductores(item.registro.par)}</h2>
+        <div class="fila">
+          <h2 class="m3-title-medium">
+            Medición ${indice + 1}: ${etiquetaParConductores(item.registro.par)}
+          </h2>
+          <span class=${`m3-badge ${item.registro.lecturasOhm.length >= 3 ? 'ok' : 'tonal'}`}>
+            ${item.registro.lecturasOhm.length}/3 lecturas
+          </span>
+        </div>
+
         ${
           item.resultado
             ? html`
-                <div class="resumen-mono">
+                <div class="valor-hero m3-num">
                   ${formatearCentroMasMenosAr(item.resultado.intervaloOhm, 'Ω')}
                 </div>
-                <p>
-                  ${item.resultado.cantidadLecturas}
-                  lectura${item.resultado.cantidadLecturas === 1 ? '' : 's'} · Media bruta:
-                  ${formatearNumeroAr(item.resultado.mediaBrutaOhm, 3)} Ω · Fuente dominante:
-                  <strong>${item.resultado.fuenteDominante.replace('_', ' ')}</strong>
+                <p class="m3-body">
+                  Media bruta: ${formatearNumeroAr(item.resultado.mediaBrutaOhm, 3)} Ω · Fuente
+                  dominante: <strong>${item.resultado.fuenteDominante.replace('_', ' ')}</strong>
                 </p>
-                ${item.resultado.avisos.map((a) => html`<div class="aviso">${a}</div>`)}
+                ${item.resultado.avisos.map(
+                  (a) => html`<div class="m3-banner warn">${iconoAdvertencia()} ${a}</div>`,
+                )}
                 <ieba-tarjeta-zona .interpretacion=${item.interpretacion}></ieba-tarjeta-zona>
-                <button
-                  type="button"
-                  @click=${() => {
-                    if (item.resultado) this.abrirTransparencia([item.resultado.transparencia]);
-                  }}
-                >
-                  Ver desglose de incertidumbre del par
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    class="m3-btn m3-btn-text"
+                    @click=${() => {
+                      if (item.resultado) this.abrirTransparencia([item.resultado.transparencia]);
+                    }}
+                  >
+                    ${iconoInfo()} Desglose de incertidumbre del par
+                  </button>
+                </div>
               `
             : html`
-                <p>
-                  Cargá al menos 3 lecturas reponiendo las puntas o el puente entre cada toma para
+                <p class="m3-body">
+                  Tomá al menos 3 lecturas reponiendo las puntas o el puente entre cada toma para
                   estimar la dispersión de contacto.
                 </p>
               `
@@ -447,11 +429,11 @@ export class IebaVistaMedicion extends LitElement {
                     (lect, idx) => html`
                       <button
                         type="button"
-                        class="chip-lectura"
+                        class="chip-lectura m3-num"
                         @click=${() => vm.medicionVm.eliminarLectura(indice, idx)}
                         aria-label=${`Eliminar lectura ${idx + 1} de ${formatearNumeroAr(lect, 3)} ohmios`}
                       >
-                        #${idx + 1}: ${formatearNumeroAr(lect, 3)} Ω ×
+                        #${idx + 1}: ${formatearNumeroAr(lect, 3)} Ω ${iconoCerrar('m3-icono-sm')}
                       </button>
                     `,
                   )}
@@ -462,10 +444,12 @@ export class IebaVistaMedicion extends LitElement {
       </section>
 
       <!-- ENTRADAS EN ZONA DE PULGAR -->
-      <section class="tarjeta" aria-label="Configuración y carga de lecturas del par">
-        <label>
-          <strong>Qué par estás midiendo</strong>
+      <section class="m3-card" aria-label="Configuración y carga de lecturas del par">
+        <div class="m3-field-group">
+          <label class="m3-field-label" for=${`par-select-${indice}`}>Qué par estás midiendo</label>
           <select
+            id=${`par-select-${indice}`}
+            class="m3-select"
             aria-label="Par de conductores medido"
             .value=${this.claveSelectPar(item.registro.par)}
             @change=${(ev: Event) => {
@@ -485,11 +469,15 @@ export class IebaVistaMedicion extends LitElement {
               `,
             )}
           </select>
-        </label>
+        </div>
 
-        <label>
-          <strong>Juego de puentes descontado</strong>
+        <div class="m3-field-group">
+          <label class="m3-field-label" for=${`puente-select-${indice}`}>
+            Juego de puentes descontado
+          </label>
           <select
+            id=${`puente-select-${indice}`}
+            class="m3-select"
             aria-label="Juego de puentes utilizado"
             .value=${item.registro.puenteId ?? ''}
             @change=${(ev: Event) => {
@@ -506,7 +494,7 @@ export class IebaVistaMedicion extends LitElement {
               `,
             )}
           </select>
-        </label>
+        </div>
 
         ${
           this.controlArcoHabilitado
@@ -543,7 +531,7 @@ export class IebaVistaMedicion extends LitElement {
               ? html`
                   <button
                     type="button"
-                    class="btn-secundario"
+                    class="m3-btn m3-btn-lg m3-btn-tonal btn-sec"
                     @click=${() => vm.medicionVm.agregarLectura(indice, ultimaLectura)}
                   >
                     Repetir (${formatearNumeroAr(ultimaLectura, 3)} Ω)
@@ -553,7 +541,7 @@ export class IebaVistaMedicion extends LitElement {
           }
           <button
             type="button"
-            class="btn-primario"
+            class="m3-btn m3-btn-lg m3-btn-filled btn-grow"
             @pointerdown=${() => this.iniciarPulsacionLarga(indice, ultimaLectura)}
             @pointerup=${this.cancelarPulsacionLarga}
             @pointercancel=${this.cancelarPulsacionLarga}
@@ -565,7 +553,7 @@ export class IebaVistaMedicion extends LitElement {
                 (v) => vm.medicionVm.agregarLectura(indice, v),
               )}
           >
-            + Agregar lectura (Ω)
+            ${iconoAgregar()} + Agregar lectura (Ω)
           </button>
         </div>
       </section>
@@ -577,9 +565,15 @@ export class IebaVistaMedicion extends LitElement {
     const instrumento = vm.equipamientoVm.obtenerInstrumentoActivo();
 
     return html`
-      <section class="tarjeta" aria-label="Despeje individual de conductores">
-        <h2>Despeje individual (3 sumas)</h2>
-        ${est.errorTriada ? html`<div class="aviso" role="alert">${est.errorTriada}</div>` : null}
+      <section class="m3-card-elevated" aria-label="Despeje individual de conductores">
+        <h2 class="m3-title-medium">Despeje individual (3 sumas)</h2>
+        ${
+          est.errorTriada
+            ? html`<div class="m3-banner warn" role="alert">
+                ${iconoAdvertencia()} ${est.errorTriada}
+              </div>`
+            : null
+        }
         ${
           est.despeje
             ? html`
@@ -589,13 +583,13 @@ export class IebaVistaMedicion extends LitElement {
                     if (!resCond) return null;
                     return html`
                       <div class="caja-cond">
-                        <strong>${etiquetaConductor(idCond)}</strong>
-                        <div class="resumen-mono">
+                        <span class="m3-title-small">${etiquetaConductor(idCond)}</span>
+                        <div class="valor-hero m3-num">
                           ${formatearCentroMasMenosAr(resCond.intervaloOhm, 'Ω')}
                         </div>
                         ${
                           resCond.incluyeNoPositivos
-                            ? html`<div class="salto">Incluye ≤ 0 Ω (revisar ruido/cero)</div>`
+                            ? html`<span class="salto">Incluye ≤ 0 Ω (revisar cero/ruido)</span>`
                             : null
                         }
                       </div>
@@ -603,7 +597,9 @@ export class IebaVistaMedicion extends LitElement {
                   })}
                 </div>
 
-                ${est.despeje.avisos.map((a) => html`<div class="aviso">${a}</div>`)}
+                ${est.despeje.avisos.map(
+                  (a) => html`<div class="m3-banner warn">${iconoAdvertencia()} ${a}</div>`,
+                )}
                 ${est.despeje.conductores.map((idCond) => {
                   const interp = est.interpretacionConductores[idCond];
                   return interp
@@ -611,17 +607,20 @@ export class IebaVistaMedicion extends LitElement {
                     : null;
                 })}
 
-                <button
-                  type="button"
-                  @click=${() => {
-                    if (est.despeje) this.abrirTransparencia([est.despeje.transparencia]);
-                  }}
-                >
-                  Ver fórmula del despeje
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    class="m3-btn m3-btn-text"
+                    @click=${() => {
+                      if (est.despeje) this.abrirTransparencia([est.despeje.transparencia]);
+                    }}
+                  >
+                    ${iconoInfo()} Ver fórmula del despeje
+                  </button>
+                </div>
               `
             : html`
-                <p>
+                <p class="m3-body">
                   Cargá al menos una lectura en los 3 pares formando un triángulo cerrado de 3
                   conductores (por ejemplo Línea y Neutro, Línea y Tierra, Neutro y Tierra) para
                   despejar cada conductor individualmente.
@@ -630,12 +629,11 @@ export class IebaVistaMedicion extends LitElement {
         }
       </section>
 
-      <!-- CONTROLES DE COHERENCIA -->
       ${
         est.relacionTierraFase || est.simetriaFaseNeutro || est.estimacionLargo
           ? html`
-              <section class="tarjeta" aria-label="Controles de coherencia">
-                <h2>Controles de coherencia</h2>
+              <section class="m3-card" aria-label="Controles de coherencia">
+                <h2 class="m3-title-medium">Controles de coherencia</h2>
                 ${
                   est.relacionTierraFase
                     ? html`
@@ -657,7 +655,7 @@ export class IebaVistaMedicion extends LitElement {
                 ${
                   est.estimacionLargo
                     ? html`
-                        <p>
+                        <p class="m3-body m3-num">
                           <strong>Largo desde Fase:</strong>
                           ${formatearRangoIntervaloAr(est.estimacionLargo.largoDesdeFaseM, 'm', 1)}
                           ·
@@ -667,16 +665,19 @@ export class IebaVistaMedicion extends LitElement {
                         <ieba-tarjeta-zona
                           .interpretacion=${est.estimacionLargo.interpretacion}
                         ></ieba-tarjeta-zona>
-                        <button
-                          type="button"
-                          @click=${() => {
-                            if (est.estimacionLargo) {
-                              this.abrirTransparencia([est.estimacionLargo.transparencia]);
-                            }
-                          }}
-                        >
-                          Ver fórmula de estimación de largo
-                        </button>
+                        <div>
+                          <button
+                            type="button"
+                            class="m3-btn m3-btn-text"
+                            @click=${() => {
+                              if (est.estimacionLargo) {
+                                this.abrirTransparencia([est.estimacionLargo.transparencia]);
+                              }
+                            }}
+                          >
+                            ${iconoInfo()} Fórmula de estimación de largo
+                          </button>
+                        </div>
                       `
                     : null
                 }
@@ -686,18 +687,29 @@ export class IebaVistaMedicion extends LitElement {
       }
 
       <!-- LINEALIDAD EN VARIOS PUNTOS DEL RECORRIDO -->
-      <section class="tarjeta" aria-label="Linealidad en varios puntos del recorrido">
-        <h2>Linealidad en el recorrido</h2>
+      <section class="m3-card" aria-label="Linealidad en varios puntos del recorrido">
+        <h2 class="m3-title-medium">Linealidad en el recorrido</h2>
 
-        ${est.errorLinealidad ? html`<div class="aviso">${est.errorLinealidad}</div>` : null}
+        ${
+          est.errorLinealidad
+            ? html`<div class="m3-banner warn">${iconoAdvertencia()} ${est.errorLinealidad}</div>`
+            : null
+        }
         ${
           est.linealidad
             ? html`
-                <p><strong>${est.linealidad.etiquetaZona}:</strong> ${est.linealidad.resumen}</p>
+                <div
+                  class=${`m3-banner ${est.linealidad.zona === 'compatible' ? 'ok' : est.linealidad.zona === 'no_concluyente' ? 'warn' : 'error'}`}
+                >
+                  <span
+                    ><strong>${est.linealidad.etiquetaZona}:</strong>
+                    ${est.linealidad.resumen}</span
+                  >
+                </div>
                 ${est.linealidad.puntosEvaluados.map(
                   (pt) => html`
-                    <div class="fila">
-                      <span>
+                    <div class="item-punto">
+                      <span class="m3-num">
                         <strong>${pt.etiqueta}</strong>
                         (${formatearRangoIntervaloAr(pt.distanciaAcumuladaM, 'm', 1)}):
                         ${formatearRangoIntervaloAr(pt.resistenciaOhm, 'Ω')}
@@ -709,6 +721,7 @@ export class IebaVistaMedicion extends LitElement {
                       </span>
                       <button
                         type="button"
+                        class="m3-btn m3-btn-text"
                         @click=${() => vm.medicionVm.eliminarPuntoRecorrido(pt.id)}
                       >
                         Quitar
@@ -720,35 +733,41 @@ export class IebaVistaMedicion extends LitElement {
                   (h) => html`
                     <div class="caja-cond">
                       <strong>${h.titulo}</strong>
-                      <p>${h.explicacion}</p>
-                      <p><strong>Siguiente medición:</strong> ${h.siguienteMedicion}</p>
+                      <p class="m3-body">${h.explicacion}</p>
+                      <p class="m3-body">
+                        <strong>Siguiente medición:</strong> ${h.siguienteMedicion}
+                      </p>
                     </div>
                   `,
                 )}
-                <button
-                  type="button"
-                  @click=${() => {
-                    if (est.linealidad) this.abrirTransparencia([est.linealidad.transparencia]);
-                  }}
-                >
-                  Ver fórmula de linealidad
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    class="m3-btn m3-btn-text"
+                    @click=${() => {
+                      if (est.linealidad) this.abrirTransparencia([est.linealidad.transparencia]);
+                    }}
+                  >
+                    ${iconoInfo()} Fórmula de linealidad
+                  </button>
+                </div>
               `
             : html`
-                <p>
+                <p class="m3-body">
                   Agregá al menos 2 puntos (recomendado 3 o más) a lo largo del circuito para
                   verificar si la resistencia crece linealmente con la distancia.
                 </p>
                 ${est.puntosRecorrido.map(
                   (pt) => html`
-                    <div class="fila">
-                      <span>
+                    <div class="item-punto">
+                      <span class="m3-num">
                         ${pt.etiqueta} (${pt.modoDistancia === 'acumulada' ? 'acum.' : 'tramo'}
                         ${formatearNumeroAr(pt.distanciaMinM, 1)}–${formatearNumeroAr(pt.distanciaMaxM, 1)}
                         m): ${formatearNumeroAr(pt.resistenciaOhm, 3)} Ω
                       </span>
                       <button
                         type="button"
+                        class="m3-btn m3-btn-text"
                         @click=${() => vm.medicionVm.eliminarPuntoRecorrido(pt.id)}
                       >
                         Quitar
@@ -759,42 +778,43 @@ export class IebaVistaMedicion extends LitElement {
               `
         }
 
-        <div class="fila" role="group" aria-label="Modo de ingreso de distancia">
+        <div class="m3-segmented" role="group" aria-label="Modo de ingreso de distancia">
           <button
             type="button"
-            class=${est.modoDistanciaDefault === 'acumulada' ? 'paso-btn activo' : 'paso-btn'}
+            aria-pressed=${est.modoDistanciaDefault === 'acumulada' ? 'true' : 'false'}
             @click=${() => vm.medicionVm.cambiarModoDistancia('acumulada')}
           >
-            Distancia acumulada
+            ${est.modoDistanciaDefault === 'acumulada' ? iconoCheck() : null} Acumulada
           </button>
           <button
             type="button"
-            class=${est.modoDistanciaDefault === 'incremental' ? 'paso-btn activo' : 'paso-btn'}
+            aria-pressed=${est.modoDistanciaDefault === 'incremental' ? 'true' : 'false'}
             @click=${() => vm.medicionVm.cambiarModoDistancia('incremental')}
           >
-            Tramo incremental
+            ${est.modoDistanciaDefault === 'incremental' ? iconoCheck() : null} Incremental
           </button>
         </div>
 
-        <label>
-          <span>Etiqueta del punto</span>
+        <div class="m3-field-group">
+          <label class="m3-field-label" for="etiqueta-punto">Etiqueta del punto</label>
           <input
+            id="etiqueta-punto"
+            class="m3-input"
             type="text"
             .value=${this.nuevoPuntoEtiqueta}
             @input=${(ev: Event) => {
               this.nuevoPuntoEtiqueta = (ev.target as HTMLInputElement).value;
             }}
           />
-        </label>
+        </div>
 
-        <div class="fila">
+        <div class="grilla-punto">
           <button
             type="button"
+            class="m3-field-btn"
             @click=${() =>
               this.abrirTeclado(
-                est.modoDistanciaDefault === 'acumulada'
-                  ? 'Distancia mín. desde tablero'
-                  : 'Tramo mín.',
+                est.modoDistanciaDefault === 'acumulada' ? 'Distancia mín.' : 'Tramo mín.',
                 'm',
                 this.nuevoPuntoDistMin.toString().replace('.', ','),
                 (v) => {
@@ -803,15 +823,15 @@ export class IebaVistaMedicion extends LitElement {
                 },
               )}
           >
-            Dist. mín: ${formatearNumeroAr(this.nuevoPuntoDistMin, 1)} m
+            <small>Dist. mín</small>
+            <span>${formatearNumeroAr(this.nuevoPuntoDistMin, 1)} m</span>
           </button>
           <button
             type="button"
+            class="m3-field-btn"
             @click=${() =>
               this.abrirTeclado(
-                est.modoDistanciaDefault === 'acumulada'
-                  ? 'Distancia máx. desde tablero'
-                  : 'Tramo máx.',
+                est.modoDistanciaDefault === 'acumulada' ? 'Distancia máx.' : 'Tramo máx.',
                 'm',
                 this.nuevoPuntoDistMax.toString().replace('.', ','),
                 (v) => {
@@ -819,13 +839,15 @@ export class IebaVistaMedicion extends LitElement {
                 },
               )}
           >
-            Dist. máx: ${formatearNumeroAr(this.nuevoPuntoDistMax, 1)} m
+            <small>Dist. máx</small>
+            <span>${formatearNumeroAr(this.nuevoPuntoDistMax, 1)} m</span>
           </button>
           <button
             type="button"
+            class="m3-field-btn"
             @click=${() =>
               this.abrirTeclado(
-                'Resistencia medida en el punto',
+                'Resistencia medida',
                 'Ω',
                 this.nuevoPuntoRes.toString().replace('.', ','),
                 (v) => {
@@ -833,13 +855,14 @@ export class IebaVistaMedicion extends LitElement {
                 },
               )}
           >
-            R: ${formatearNumeroAr(this.nuevoPuntoRes, 3)} Ω
+            <small>Resistencia</small>
+            <span>${formatearNumeroAr(this.nuevoPuntoRes, 3)} Ω</span>
           </button>
         </div>
 
         <button
           type="button"
-          class="btn-primario"
+          class="m3-btn m3-btn-lg m3-btn-filled"
           @click=${() => {
             vm.medicionVm.agregarPuntoRecorrido({
               etiqueta: this.nuevoPuntoEtiqueta.trim() || `Boca ${est.puntosRecorrido.length + 1}`,
@@ -852,45 +875,62 @@ export class IebaVistaMedicion extends LitElement {
             this.nuevoPuntoEtiqueta = `Boca ${est.puntosRecorrido.length + 2}`;
           }}
         >
-          + Agregar punto al recorrido
+          ${iconoAgregar()} Agregar punto al recorrido
         </button>
       </section>
     `;
   }
 
-  /** Renderiza el asistente completo de medición guiada. */
+  /** Renderiza el asistente completo de medición guiada en Material 3. */
   override render(): TemplateResult {
     const est = this.estadoMedicion;
     const vm = this.appVm;
     if (!est || !vm) {
-      return html`<div class="contenedor">Cargando medición…</div>`;
+      return html`<div class="contenedor"><p class="m3-body">Cargando medición…</p></div>`;
     }
 
     const sistema = vm.circuitoVm.estado.obtener().parametros.sistema;
     const instrumento = vm.equipamientoVm.obtenerInstrumentoActivo();
 
-    const etiquetasPasos: readonly { readonly paso: PasoMedicion; readonly texto: string }[] = [
-      { paso: 0, texto: '1. Prep.' },
-      { paso: 1, texto: `2. ${est.pares[0].registro.par.a}-${est.pares[0].registro.par.b}` },
-      { paso: 2, texto: `3. ${est.pares[1].registro.par.a}-${est.pares[1].registro.par.b}` },
-      { paso: 3, texto: `4. ${est.pares[2].registro.par.a}-${est.pares[2].registro.par.b}` },
-      { paso: 4, texto: '5. Despeje' },
+    const etiquetasPasos: readonly {
+      readonly paso: PasoMedicion;
+      readonly texto: string;
+      readonly listo: boolean;
+    }[] = [
+      { paso: 0, texto: '1. Prep.', listo: est.desenergizadoVerificado },
+      {
+        paso: 1,
+        texto: `2. ${est.pares[0].registro.par.a}-${est.pares[0].registro.par.b}`,
+        listo: est.pares[0].registro.lecturasOhm.length >= 3,
+      },
+      {
+        paso: 2,
+        texto: `3. ${est.pares[1].registro.par.a}-${est.pares[1].registro.par.b}`,
+        listo: est.pares[1].registro.lecturasOhm.length >= 3,
+      },
+      {
+        paso: 3,
+        texto: `4. ${est.pares[2].registro.par.a}-${est.pares[2].registro.par.b}`,
+        listo: est.pares[2].registro.lecturasOhm.length >= 3,
+      },
+      { paso: 4, texto: '5. Despeje', listo: est.despeje !== null },
     ];
 
     return html`
       <div class="contenedor">
-        <!-- INDICADOR DE PASOS + WAKE LOCK -->
-        <div class="fila">
-          <nav class="barra-pasos" aria-label="Pasos de medición guiada">
+        <!-- STEPPER + WAKE LOCK -->
+        <div class="barra-superior-med">
+          <nav class="stepper" aria-label="Pasos de medición guiada">
             ${etiquetasPasos.map(
               (item) => html`
                 <button
                   type="button"
-                  class=${`paso-btn ${est.pasoActual === item.paso ? 'activo' : ''}`}
+                  class=${`paso-pill ${est.pasoActual === item.paso ? 'activo' : ''} ${item.listo ? 'listo' : ''}`}
                   aria-current=${est.pasoActual === item.paso ? 'step' : 'false'}
                   @click=${() => vm.medicionVm.irAPaso(item.paso)}
                 >
-                  ${item.texto}
+                  ${item.listo && est.pasoActual !== item.paso ? iconoCheck() : null}
+                  <span>${item.texto}</span>
                 </button>
               `,
             )}
@@ -900,39 +940,44 @@ export class IebaVistaMedicion extends LitElement {
               ? html`
                   <button
                     type="button"
+                    class=${`m3-icon-btn ${this.pantallaActiva ? 'activo' : ''}`}
+                    aria-label=${
+                      this.pantallaActiva
+                        ? 'Mantener pantalla encendida: activo'
+                        : 'Mantener pantalla encendida: inactivo'
+                    }
+                    aria-pressed=${this.pantallaActiva ? 'true' : 'false'}
                     @click=${() => {
                       void vm.alternarPantallaActiva();
                     }}
-                    aria-pressed=${this.pantallaActiva ? 'true' : 'false'}
                   >
-                    ${this.pantallaActiva ? 'Pantalla encendida: Sí' : 'Pantalla encendida: No'}
+                    ${iconoPantallaActiva('m3-icono')}
                   </button>
                 `
               : null
           }
         </div>
 
-        <!-- CONTENIDO DEL PASO ACTUAL -->
         ${
           est.pasoActual === 0
             ? html`
-                <section
-                  class=${`alerta-seguridad ${est.desenergizadoVerificado ? 'confirmada' : ''}`}
-                  aria-label="Verificación de seguridad previa"
-                >
-                  <h2>Antes de medir: circuito desenergizado</h2>
-                  <p>
-                    Estas mediciones de resistencia de lazo se realizan SIEMPRE con el circuito
-                    desenergizado, seccionado y tras verificar ausencia de tensión con instrumento
-                    adecuado.
-                  </p>
+                <section class="m3-card-elevated" aria-label="Verificación de seguridad previa">
+                  <div class=${`m3-banner ${est.desenergizadoVerificado ? 'ok' : 'warn'}`}>
+                    ${est.desenergizadoVerificado ? iconoCheck() : iconoAdvertencia()}
+                    <span>
+                      <strong>Circuito desenergizado obligatorio:</strong> estas mediciones de lazo
+                      se hacen únicamente con el circuito seccionado y tras verificar ausencia de
+                      tensión.
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    class="btn-primario"
+                    class=${`m3-btn m3-btn-lg ${est.desenergizadoVerificado ? 'm3-btn-tonal' : 'm3-btn-filled'}`}
                     aria-pressed=${est.desenergizadoVerificado ? 'true' : 'false'}
                     @click=${() =>
                       vm.medicionVm.establecerDesenergizadoVerificado(!est.desenergizadoVerificado)}
                   >
+                    ${est.desenergizadoVerificado ? iconoCheck() : null}
                     ${
                       est.desenergizadoVerificado
                         ? '✓ Circuito desenergizado verificado'
@@ -941,16 +986,12 @@ export class IebaVistaMedicion extends LitElement {
                   </button>
                 </section>
 
-                <section class="tarjeta" aria-label="Instrumento y tríada de pares">
-                  <h3>Equipo activo y tríada a medir</h3>
-                  <p>
-                    <strong>Instrumento:</strong> ${instrumento.nombre}
-                    (${instrumento.tipoConexion === '2_hilos' ? '2 hilos' : '4 hilos'}, res.
-                    ${formatearNumeroAr(instrumento.resolucionOhm, 3)} Ω)
-                  </p>
-                  <p>
-                    Elegí qué pares vas a medir (en cada paso podés cambiar cualquier par y qué
-                    juego de puentes usaste):
+                <section class="m3-card" aria-label="Instrumento y tríada de pares">
+                  <h2 class="m3-title-medium">Equipo activo y pares a medir</h2>
+                  <p class="m3-body">
+                    <strong>${instrumento.nombre}</strong> ·
+                    ${instrumento.tipoConexion === '2_hilos' ? '2 hilos con cero' : '4 hilos Kelvin'}
+                    · resolución ${formatearNumeroAr(instrumento.resolucionOhm, 3)} Ω
                   </p>
 
                   ${
@@ -959,27 +1000,30 @@ export class IebaVistaMedicion extends LitElement {
                           <div class="fila">
                             <button
                               type="button"
+                              class="m3-btn m3-btn-tonal"
                               @click=${() => vm.medicionVm.aplicarTriada('L1', 'N', 'PE')}
                             >
-                              Tríada L1 · N · PE
+                              L1 · N · PE
                             </button>
                             <button
                               type="button"
+                              class="m3-btn m3-btn-tonal"
                               @click=${() => vm.medicionVm.aplicarTriada('L1', 'L2', 'PE')}
                             >
-                              Tríada L1 · L2 · PE
+                              L1 · L2 · PE
                             </button>
                             <button
                               type="button"
+                              class="m3-btn m3-btn-tonal"
                               @click=${() => vm.medicionVm.aplicarTriada('L1', 'L2', 'L3')}
                             >
-                              Tríada L1 · L2 · L3
+                              L1 · L2 · L3
                             </button>
                           </div>
                         `
                       : html`
-                          <p>
-                            Tríada seleccionada:
+                          <p class="m3-body">
+                            Pares planificados:
                             <strong>${etiquetaParConductores(est.pares[0].registro.par)}</strong>,
                             <strong>${etiquetaParConductores(est.pares[1].registro.par)}</strong> y
                             <strong>${etiquetaParConductores(est.pares[2].registro.par)}</strong>.
@@ -997,14 +1041,14 @@ export class IebaVistaMedicion extends LitElement {
 
         <!-- BARRA INFERIOR DE PASOS (CON SWIPE HORIZONTAL OPCIONAL LEJOS DE BORDES) -->
         <div
-          class="zona-navegacion-inferior"
+          class="zona-pasos-inferior"
           @pointerdown=${this.inicioSwipeBarra}
           @pointerup=${this.finSwipeBarra}
         >
           <div class=${`fila ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
             <button
               type="button"
-              class="btn-secundario"
+              class="m3-btn m3-btn-lg m3-btn-tonal btn-sec"
               ?disabled=${est.pasoActual === 0}
               @click=${() => vm.medicionVm.retrocederPaso()}
             >
@@ -1012,7 +1056,7 @@ export class IebaVistaMedicion extends LitElement {
             </button>
             <button
               type="button"
-              class="btn-primario"
+              class="m3-btn m3-btn-lg m3-btn-filled btn-grow"
               ?disabled=${est.pasoActual === 4}
               @click=${() => vm.medicionVm.avanzarPaso()}
             >
@@ -1020,7 +1064,7 @@ export class IebaVistaMedicion extends LitElement {
             </button>
           </div>
           <span class="pista-gesto">
-            Atajo opcional: deslizá horizontalmente sobre esta barra para cambiar de paso.
+            Atajo opcional: deslizá horizontalmente sobre esta barra para avanzar o volver.
           </span>
         </div>
       </div>

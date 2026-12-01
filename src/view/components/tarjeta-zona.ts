@@ -1,11 +1,12 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
 import type { EntradaTransparencia } from '../../model/core/tipos.js';
 import type { ResultadoInterpretacion } from '../../model/modulos/lazo-caida/interpretacion.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
+import { iconoAdvertencia, iconoCheck, iconoError, iconoInfo } from './iconos.js';
 
 /**
- * Tarjeta de interpretación honesta en tres zonas («Compatible con lo esperado»,
- * «No concluyente» y «Claramente fuera»), acompañada de hipótesis, próxima medición
- * y acceso directo al panel de transparencia.
+ * Tarjeta Material 3 de interpretación honesta en tres zonas («Compatible con lo esperado»,
+ * «No concluyente» y «Claramente fuera»), diferenciada por ícono, etiqueta textual y color tonal.
  */
 export class IebaTarjetaZona extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -13,88 +14,71 @@ export class IebaTarjetaZona extends LitElement {
     interpretacion: { attribute: false },
   };
 
-  /** Estilos M3 con diferenciación por color + borde + ícono + etiqueta textual (WCAG 2.2 AA). */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  /** Estilos Material 3 con tarjeta elevada + badge semántico + bloque de hipótesis. */
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .tarjeta {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      border: 2px solid var(--md-sys-color-outline-variant);
-      background: var(--md-sys-color-surface-container-low);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+      .tarjeta {
+        padding: 16px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-lowest);
+        box-shadow: var(--md-sys-elevation-1);
+        border-left: 4px solid var(--md-sys-color-outline);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
 
-    .tarjeta.compatible {
-      border-color: var(--md-sys-color-ok);
-      background: var(--md-sys-color-ok-container);
-      color: var(--md-sys-color-on-ok-container);
-    }
+      .tarjeta.compatible {
+        border-left-color: var(--md-sys-color-ok);
+      }
 
-    .tarjeta.no_concluyente {
-      border-color: var(--md-sys-color-warn);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-    }
+      .tarjeta.no_concluyente {
+        border-left-color: var(--md-sys-color-warn);
+      }
 
-    .tarjeta.claramente_fuera {
-      border-color: var(--md-sys-color-error);
-      background: var(--md-sys-color-error-container);
-      color: var(--md-sys-color-on-error-container);
-    }
+      .tarjeta.claramente_fuera {
+        border-left-color: var(--md-sys-color-error);
+      }
 
-    .encabezado {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+      .resumen {
+        margin: 0;
+        font-size: var(--md-sys-typescale-body-medium-size);
+        color: var(--md-sys-color-on-surface);
+        line-height: 1.45;
+      }
 
-    .zona-badge {
-      font-weight: 800;
-      font-size: 0.95rem;
-    }
+      .hipotesis {
+        padding: 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container-low);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
 
-    p {
-      margin: 0;
-      font-size: 0.92rem;
-      line-height: 1.4;
-    }
+      .hipotesis strong {
+        font-size: var(--md-sys-typescale-title-small-size);
+        color: var(--md-sys-color-on-surface);
+      }
 
-    .hipotesis {
-      padding: 10px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+      .siguiente {
+        margin: 4px 0 0;
+        font-size: var(--md-sys-typescale-body-medium-size);
+        font-weight: 600;
+        color: var(--md-sys-color-primary);
+      }
 
-    .siguiente {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--md-sys-color-primary);
-    }
-
-    .btn-transparencia {
-      align-self: flex-start;
-      min-height: var(--ieba-touch-min);
-      padding: 0 14px;
-      border-radius: var(--md-sys-shape-full);
-      border: 1px solid currentColor;
-      background: transparent;
-      color: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-  `;
+      .pie {
+        display: flex;
+        justify-content: flex-start;
+      }
+    `,
+  ];
 
   /** Resultado de interpretación en tres zonas provisto por el Model. */
   declare interpretacion: ResultadoInterpretacion | null;
@@ -117,38 +101,54 @@ export class IebaTarjetaZona extends LitElement {
     );
   }
 
-  /** Renderiza la tarjeta de zona honesta. */
+  /** Renderiza la tarjeta de zona honesta en estilo Material 3. */
   override render(): TemplateResult {
     const interp = this.interpretacion;
     if (!interp) {
       return html`<div class="vacio"></div>`;
     }
-    const simbolo =
-      interp.zona === 'compatible' ? '●' : interp.zona === 'no_concluyente' ? '◐' : '▲';
+
+    const claseBadge =
+      interp.zona === 'compatible' ? 'ok' : interp.zona === 'no_concluyente' ? 'warn' : 'error';
+    const icono =
+      interp.zona === 'compatible'
+        ? iconoCheck()
+        : interp.zona === 'no_concluyente'
+          ? iconoAdvertencia()
+          : iconoError();
 
     return html`
       <article class=${`tarjeta ${interp.zona}`}>
-        <div class="encabezado">
-          <span class="zona-badge">${simbolo} ${interp.etiquetaZona}</span>
+        <div>
+          <span class=${`m3-badge ${claseBadge}`}>${icono} ${interp.etiquetaZona}</span>
         </div>
-        <p>${interp.resumen}</p>
+        <p class="resumen">${interp.resumen}</p>
         ${
           interp.sugerenciaMejora
-            ? html`<p><strong>Cómo mejorar la precisión:</strong> ${interp.sugerenciaMejora}</p>`
+            ? html`
+                <div class="m3-banner warn">
+                  ${iconoAdvertencia()}
+                  <span
+                    ><strong>Cómo mejorar la precisión:</strong> ${interp.sugerenciaMejora}</span
+                  >
+                </div>
+              `
             : null
         }
         ${interp.hipotesis.map(
           (h) => html`
             <div class="hipotesis">
               <strong>${h.titulo}</strong>
-              <p>${h.explicacion}</p>
+              <p class="m3-body">${h.explicacion}</p>
               <p class="siguiente">Siguiente medición: ${h.siguienteMedicion}</p>
             </div>
           `,
         )}
-        <button type="button" class="btn-transparencia" @click=${this.abrirTransparencia}>
-          Ver fórmula y supuestos
-        </button>
+        <div class="pie">
+          <button type="button" class="m3-btn m3-btn-text" @click=${this.abrirTransparencia}>
+            ${iconoInfo()} Ver fórmula y supuestos
+          </button>
+        </div>
       </article>
     `;
   }

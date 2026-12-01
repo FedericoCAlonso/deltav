@@ -2,10 +2,11 @@ import { LitElement, css, html, type PropertyDeclarations, type TemplateResult }
 import { parsearNumeroAr } from '../../model/core/formato.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
+import { iconoBackspace, iconoCheck } from './iconos.js';
 
 /**
- * Teclado numérico propio, grande y anclado en el tercio inferior para operar con una sola mano
- * en obra. Cumple objetivos táctiles de 56 dp en acciones primarias y >= 48 dp con 8 dp de separación.
+ * Teclado numérico Material 3 anclado en el tercio inferior para operar con una sola mano en obra.
+ * Cumple objetivos táctiles de 56 dp en acciones primarias y >= 48 dp con 8 dp de separación.
  */
 export class IebaTecladoNumerico extends LitElement {
   /** Declaración de propiedades reactivas de Lit. */
@@ -20,7 +21,7 @@ export class IebaTecladoNumerico extends LitElement {
     errorMensaje: { state: true },
   };
 
-  /** Estilos Material 3 optimizados para pulgar y alto contraste. */
+  /** Estilos Material 3 con elevación de hoja modal, teclas tonales y tipografía tabular. */
   static override styles = [
     RESET_SHADOW_CSS,
     css`
@@ -31,7 +32,7 @@ export class IebaTecladoNumerico extends LitElement {
       .fondo {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.45);
+        background: var(--md-sys-color-scrim);
         display: flex;
         align-items: flex-end;
         justify-content: center;
@@ -40,15 +41,23 @@ export class IebaTecladoNumerico extends LitElement {
 
       .panel {
         width: 100%;
-        max-width: 480px;
+        max-width: 440px;
         background: var(--md-sys-color-surface-container-low);
         color: var(--md-sys-color-on-surface);
         border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
-        border-top: 2px solid var(--md-sys-color-outline-variant);
-        padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        box-shadow: var(--md-sys-elevation-3);
+        padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
         display: flex;
         flex-direction: column;
         gap: 12px;
+      }
+
+      .agarre {
+        width: 32px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--md-sys-color-outline-variant);
+        margin: 0 auto;
       }
 
       .cabecera {
@@ -58,36 +67,25 @@ export class IebaTecladoNumerico extends LitElement {
         gap: 8px;
       }
 
-      .titulo {
-        margin: 0;
-        font-size: 1rem;
-        font-weight: 700;
-      }
-
       .visor {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        padding: 12px 16px;
-        border-radius: var(--md-sys-shape-medium);
-        background: var(--md-sys-color-surface-container-highest);
-        border: 2px solid var(--md-sys-color-outline);
-        font-family: var(--md-sys-typescale-mono);
-        font-size: 1.75rem;
+        padding: 14px 18px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-lowest);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        font-size: 2rem;
         font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--md-sys-color-on-surface);
       }
 
       .unidad {
-        font-size: 1rem;
+        font-size: 1.05rem;
+        font-weight: 600;
         color: var(--md-sys-color-on-surface-variant);
         margin-left: 8px;
-      }
-
-      .error {
-        margin: 0;
-        color: var(--md-sys-color-error);
-        font-size: 0.875rem;
-        font-weight: 600;
       }
 
       .grilla {
@@ -96,32 +94,40 @@ export class IebaTecladoNumerico extends LitElement {
         gap: var(--ieba-touch-gap);
       }
 
-      button {
-        font-family: var(--md-sys-typescale-font);
-        font-size: 1.25rem;
-        font-weight: 700;
-        border-radius: var(--md-sys-shape-medium);
-        border: 1px solid var(--md-sys-color-outline-variant);
-        min-height: 52px;
+      .tecla {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 54px;
         min-width: var(--ieba-touch-min);
+        border: none;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-highest);
+        color: var(--md-sys-color-on-surface);
+        font-size: 1.35rem;
+        font-weight: 600;
         cursor: pointer;
         touch-action: manipulation;
+        transition:
+          background-color var(--md-sys-motion-fast) var(--md-sys-motion-standard),
+          transform 80ms var(--md-sys-motion-standard);
       }
 
-      .tecla {
-        background: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
+      .tecla:active {
+        transform: scale(0.96);
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
       }
 
-      .tecla-sec {
+      .tecla-tonal {
         background: var(--md-sys-color-secondary-container);
         color: var(--md-sys-color-on-secondary-container);
-        font-size: 1rem;
       }
 
       .acciones {
         display: flex;
         gap: var(--ieba-touch-gap);
+        margin-top: 2px;
       }
 
       .acciones.zurda {
@@ -130,19 +136,10 @@ export class IebaTecladoNumerico extends LitElement {
 
       .btn-cancelar {
         flex: 1;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-surface-container-high);
-        color: var(--md-sys-color-on-surface);
-        font-size: 1rem;
       }
 
       .btn-confirmar {
         flex: 2;
-        min-height: var(--ieba-touch-primary);
-        background: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-        border-color: var(--md-sys-color-primary);
-        font-size: 1.05rem;
       }
     `,
   ];
@@ -266,7 +263,7 @@ export class IebaTecladoNumerico extends LitElement {
     }
   }
 
-  /** Renderiza el teclado numérico anclado abajo. */
+  /** Renderiza el teclado numérico M3 anclado abajo. */
   override render(): TemplateResult {
     return html`
       <div class="raiz-teclado">
@@ -281,11 +278,12 @@ export class IebaTecladoNumerico extends LitElement {
                   @keydown=${this.manejarTecladoFisico}
                 >
                   <div class="panel">
+                    <div class="agarre" aria-hidden="true"></div>
                     <div class="cabecera">
-                      <h2 class="titulo">${this.etiqueta}</h2>
+                      <h2 class="m3-title-medium">${this.etiqueta}</h2>
                       <button
                         type="button"
-                        class="tecla-sec"
+                        class="m3-btn m3-btn-text"
                         @click=${this.limpiar}
                         aria-label="Limpiar valor"
                       >
@@ -293,12 +291,16 @@ export class IebaTecladoNumerico extends LitElement {
                       </button>
                     </div>
 
-                    <div class="visor" aria-live="polite">
+                    <div class="visor m3-num" aria-live="polite">
                       <span>${this.textoActual || '0'}</span>
                       <span class="unidad">${this.unidad}</span>
                     </div>
 
-                    ${this.errorMensaje ? html`<p class="error" role="alert">${this.errorMensaje}</p>` : null}
+                    ${
+                      this.errorMensaje
+                        ? html`<div class="m3-banner error" role="alert">${this.errorMensaje}</div>`
+                        : null
+                    }
 
                     <div class="grilla">
                       ${['7', '8', '9', '4', '5', '6', '1', '2', '3'].map(
@@ -325,11 +327,11 @@ export class IebaTecladoNumerico extends LitElement {
                       </button>
                       <button
                         type="button"
-                        class="tecla-sec"
+                        class="tecla tecla-tonal"
                         @click=${this.borrarUno}
                         aria-label="Borrar último dígito"
                       >
-                        ⌫
+                        ${iconoBackspace()}
                       </button>
                     </div>
 
@@ -338,7 +340,7 @@ export class IebaTecladoNumerico extends LitElement {
                         ? html`
                             <button
                               type="button"
-                              class="tecla-sec"
+                              class="m3-btn m3-btn-tonal"
                               @click=${() => this.pulsarTecla('-')}
                             >
                               Cambiar signo (±)
@@ -348,11 +350,19 @@ export class IebaTecladoNumerico extends LitElement {
                     }
 
                     <div class=${`acciones ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
-                      <button type="button" class="btn-cancelar" @click=${this.cerrar}>
+                      <button
+                        type="button"
+                        class="m3-btn m3-btn-lg m3-btn-tonal btn-cancelar"
+                        @click=${this.cerrar}
+                      >
                         Cancelar
                       </button>
-                      <button type="button" class="btn-confirmar" @click=${this.confirmar}>
-                        Confirmar
+                      <button
+                        type="button"
+                        class="m3-btn m3-btn-lg m3-btn-filled btn-confirmar"
+                        @click=${this.confirmar}
+                      >
+                        ${iconoCheck()} Confirmar
                       </button>
                     </div>
                   </div>

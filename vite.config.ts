@@ -7,15 +7,24 @@ import { defineConfig, type Plugin } from 'vite';
 /** Directorio raíz del proyecto resuelto desde el módulo ESM. */
 const DIRECTORIO_RAIZ = dirname(fileURLToPath(import.meta.url));
 
+/** Política CSP estricta inyectada únicamente en el build de producción (permite HMR limpio en dev). */
+const CSP_PRODUCCION =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';";
+
 /**
- * Plugin de Vite que compila y emite un Service Worker con precache versionado
- * a partir del manifiesto real de archivos generados en el build.
- * Garantiza funcionamiento 100 % offline desde la primera carga tras instalar.
+ * Plugin de Vite que inyecta la política CSP estricta en `dist/index.html`
+ * y compila un Service Worker con precache versionado a partir del build real.
  */
 function pwaPrecachePlugin(): Plugin {
   return {
     name: 'ieba-pwa-precache',
     apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace(
+        '<meta name="theme-color"',
+        `<meta http-equiv="Content-Security-Policy" content="${CSP_PRODUCCION}" />\n    <meta name="theme-color"`,
+      );
+    },
     generateBundle(_options, bundle) {
       /** Lista de rutas relativas a precachear en el Service Worker. */
       const rutasPrecache = new Set<string>([

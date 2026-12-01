@@ -33,9 +33,11 @@ async function iniciarAplicacion(): Promise<void> {
   const persistencia = await solicitarAlmacenamientoPersistente();
   appVm.establecerAlmacenamientoPersistente(persistencia.persistente);
 
-  await registrarServiceWorker((controlador) => {
-    appVm.notificarActualizacionSw(controlador.aplicarActualizacion);
-  });
+  if (import.meta.env.PROD) {
+    await registrarServiceWorker((controlador) => {
+      appVm.notificarActualizacionSw(controlador.aplicarActualizacion);
+    });
+  }
 }
 
 void iniciarAplicacion();
