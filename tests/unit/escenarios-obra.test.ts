@@ -28,7 +28,11 @@ describe('Nuevos escenarios de obra: Caída con carga, Fuga con pinza y Megóhme
       UMBRALES_DECISION_DEFECTO,
     );
     expect(diseno.alternativaSeccionSuperior?.seccionSiguienteMm2).toBe(4);
-    expect(diseno.alternativaSeccionSuperior?.caidaCentralV).toBeLessThan(3);
+    // En diseño normativo (PVC 70 °C, γ = 48,47) 4 mm² cae ≈ 3,09 V (siempre más conservador que a 20 °C)
+    expect(diseno.alternativaSeccionSuperior?.caidaCentralV).toBeCloseTo(
+      (2 * 30 * 10) / (48.47 * 4),
+      2,
+    );
 
     // Contraste con resistencia anómala: 10 V de caída con 10 A (1,0 Ω real vs ~0,42 Ω esperado)
     const contraste = evaluarEscenarioCaida(

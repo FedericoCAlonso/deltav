@@ -3,7 +3,7 @@ import { formatearNumeroAr, formatearRangoIntervaloAr } from '../../model/core/f
 import { centroIntervalo } from '../../model/core/intervalo.js';
 import type { EntradaTransparencia } from '../../model/core/tipos.js';
 import type { ModoCaidaTension } from '../../model/modulos/caida-tension/calculo-caida.js';
-import { SECCIONES_NORMALIZADAS_MM2 } from '../../model/modulos/lazo-caida/tablas.js';
+import { SECCIONES_COMERCIALES_IEC_MM2 } from '../../model/modulos/caida-tension/norma-iec60364.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoCaidaVm } from '../../viewmodel/caida-vm.js';
@@ -18,9 +18,10 @@ import '../components/tarjeta-zona.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
- * Pantalla 1: Tensión y Corriente (Caída ΔV).
+ * Pantalla 1: Tensión y Corriente (Caída ΔV — IEC 60364-5-52 / Guía-Anexo-BT 2).
  * Una sola pantalla directa: elegís modo (Calcular / Tablero vs Boca / Misma boca),
- * tocás sección + largo + corriente (o tensiones medidas) y arriba ves la respuesta al instante.
+ * tocás sección + largo + corriente/potencia (o tensiones medidas) y arriba ves la respuesta
+ * y la sección mínima recomendada al instante.
  */
 export class IebaVistaCaida extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -45,7 +46,7 @@ export class IebaVistaCaida extends LitElement {
       }
 
       .hero {
-        padding: 18px 16px;
+        padding: 16px;
         border-radius: var(--md-sys-shape-large);
         background: var(--md-sys-color-surface-container-lowest);
         box-shadow: var(--md-sys-elevation-1);
@@ -83,10 +84,60 @@ export class IebaVistaCaida extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        flex-wrap: wrap;
         padding: 10px 12px;
         border-radius: var(--md-sys-shape-medium);
         background: var(--md-sys-color-surface-container);
         font-size: var(--md-sys-typescale-body-medium-size);
+      }
+
+      .pildora-norma {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        font-size: var(--md-sys-typescale-body-medium-size);
+      }
+
+      .norma-detalle {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .norma-sub {
+        font-size: var(--md-sys-typescale-label-medium-size);
+        opacity: 0.9;
+      }
+
+      .btn-aplicar {
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: var(--md-sys-shape-full);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-primary);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .aviso-compacto {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-small);
+        background: var(--md-sys-color-warning-container);
+        color: var(--md-sys-color-on-warning-container);
+        font-size: var(--md-sys-typescale-body-small-size);
+        line-height: 1.35;
       }
 
       .chips-fila {
@@ -171,6 +222,25 @@ export class IebaVistaCaida extends LitElement {
         gap: 10px;
         padding: 4px 0 12px;
       }
+
+      .fila-toggle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: var(--ieba-touch-min);
+        padding: 6px 8px;
+        border-radius: var(--md-sys-shape-small);
+        background: var(--md-sys-color-surface-container-low);
+        font-size: var(--md-sys-typescale-body-medium-size);
+        cursor: pointer;
+      }
+
+      .fila-toggle input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--md-sys-color-primary);
+        flex-shrink: 0;
+      }
     `,
   ];
 
@@ -248,15 +318,26 @@ export class IebaVistaCaida extends LitElement {
   /** Guarda el cálculo o contraste actual en el cuaderno de Obra / Informe. */
   private guardarEnInforme(est: EstadoCaidaVm, vm: AppViewModel): void {
     const res = est.resultado;
+    const dim = res.dimensionamiento;
+    const etiquetaSistema =
+      est.sistema === 'trifasico'
+        ? `${formatearNumeroAr(est.tensionNominalV, 0)} V Tri`
+        : est.sistema === 'continua'
+          ? `${formatearNumeroAr(est.tensionNominalV, 0)} V CC`
+          : `${formatearNumeroAr(est.tensionNominalV, 0)} V Mono`;
+    const etiquetaAisl = est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C';
+    const seccionTexto = `${est.conductoresPorFase} × ${formatearNumeroAr(est.seccionMm2, est.seccionMm2 % 1 === 0 ? 0 : 1)} mm²`;
+    const recomendadaTexto = `${dim.conductoresPorFase} × ${formatearNumeroAr(dim.seccionNormalizadaMm2, dim.seccionNormalizadaMm2 % 1 === 0 ? 0 : 1)} mm²`;
+
     const valorPrincipal =
       res.caidaMedidaV && res.caidaMedidaPorcentaje !== null
         ? `ΔV medido ${formatearNumeroAr(centroIntervalo(res.caidaMedidaV), 1)} V (${formatearNumeroAr(res.caidaMedidaPorcentaje, 1)} %) vs esp. ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}`
-        : `ΔV esperado ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')} (${formatearRangoIntervaloAr(res.caidaEsperadaPorcentaje, '%')})`;
+        : `ΔU ${formatearNumeroAr(centroIntervalo(res.caidaEsperadaV), 2)} V (${formatearNumeroAr(centroIntervalo(res.caidaEsperadaPorcentaje), 2)} %) · mín. IEC ${recomendadaTexto}`;
 
-    const datosEntrada = `${est.sistema === 'monofasico' ? '220 V Mono' : '380 V Tri'} · ${formatearNumeroAr(est.seccionMm2, 1)} mm² ${est.material} · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(est.corrienteA, 1)} A`;
+    const datosEntrada = `${etiquetaSistema} · ${seccionTexto} ${est.material} (${etiquetaAisl}) · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(res.corrienteEfectivaA, 1)} A · cos φ ${formatearNumeroAr(dim.cosPhiEfectivo, 2)}`;
     const conclusion =
       res.interpretacion?.resumen ??
-      `Resistencia de lazo esperada: ${formatearRangoIntervaloAr(res.resistenciaEsperadaOhm, 'Ω')}.`;
+      `Sección mín. por caída (≤ ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %): ${recomendadaTexto} (ΔU real ${formatearNumeroAr(dim.verificacionFinal.caidaTotalV, 2)} V / ${formatearNumeroAr(dim.verificacionFinal.caidaPorcentaje, 2)} %). Verificar I_máx, cortocircuito y límites AEA 90364.`;
 
     void vm.informeVm.agregarEntrada({
       sector: est.sector.trim() || 'Circuito sin nombre',
@@ -275,6 +356,7 @@ export class IebaVistaCaida extends LitElement {
     if (!est || !vm) return html`<div class="contenedor"></div>`;
 
     const res = est.resultado;
+    const dim = res.dimensionamiento;
     const modos: readonly { readonly id: ModoCaidaTension; readonly label: string }[] = [
       { id: 'calcular', label: 'Calcular' },
       { id: 'tablero_boca', label: 'Tablero vs Boca' },
@@ -285,6 +367,23 @@ export class IebaVistaCaida extends LitElement {
     const centroEspV = centroIntervalo(res.caidaEsperadaV);
     const centroEspPct = centroIntervalo(res.caidaEsperadaPorcentaje);
     const centroMedV = res.caidaMedidaV ? centroIntervalo(res.caidaMedidaV) : null;
+
+    const seccionRecMm2 = dim.afinacionTermica?.permiteReducirSeccion
+      ? dim.afinacionTermica.seccionNormalizadaMm2
+      : dim.seccionNormalizadaMm2;
+    const difiereDeRecomendada =
+      Math.abs(est.seccionMm2 - seccionRecMm2) > 1e-6 ||
+      est.conductoresPorFase !== dim.conductoresPorFase;
+
+    const alertaImportante = !esContraste
+      ? (dim.advertencias.find(
+          (a) =>
+            a.includes('Conductores separados') ||
+            a.includes('supera la intensidad máxima') ||
+            a.includes('incrementa el número') ||
+            a.includes('obligatoriamente el modelo completo'),
+        ) ?? null)
+      : null;
 
     return html`
       <div class="contenedor">
@@ -311,8 +410,15 @@ export class IebaVistaCaida extends LitElement {
                     </span>
                   `
                 : html`
-                    <span class="m3-badge tonal m3-num">
-                      R lazo ≈ ${formatearRangoIntervaloAr(res.resistenciaEsperadaOhm, 'Ω')}
+                    <span
+                      class=${`m3-badge m3-num ${res.seccionSeleccionadaCumpleAdmisible ? 'ok' : 'warn'}`}
+                    >
+                      ${res.seccionSeleccionadaCumpleAdmisible ? iconoCheck() : iconoAdvertencia()}
+                      ${
+                        res.seccionSeleccionadaCumpleAdmisible
+                          ? `≤ ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %`
+                          : `> ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %`
+                      }
                     </span>
                   `
             }
@@ -348,42 +454,80 @@ export class IebaVistaCaida extends LitElement {
                 `
               : html`
                   <div class="m3-num">
-                    <span class="cifra-principal">${formatearNumeroAr(centroEspV, 1)} V</span>
-                    <span class="cifra-sec">(${formatearNumeroAr(centroEspPct, 1)} %)</span>
+                    <span class="cifra-principal">${formatearNumeroAr(centroEspV, 2)} V</span>
+                    <span class="cifra-sec">(${formatearNumeroAr(centroEspPct, 2)} %)</span>
                   </div>
+
                   <div class="pildora-comparativa m3-num">
-                    <span
-                      >Rango:
-                      <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong></span
-                    >
                     <span>
                       En boca:
                       <strong
                         >${formatearRangoIntervaloAr(res.tensionFinalEstimadaV, 'V', 0)}</strong
                       >
                     </span>
+                    <span>
+                      ${
+                        res.caidaReactivaCentralV > 0.005
+                          ? html`ΔU_R ${formatearNumeroAr(res.caidaResistivaCentralV, 2)} V + ΔU_X
+                            ${formatearNumeroAr(res.caidaReactivaCentralV, 2)} V`
+                          : html`Rango:
+                              <strong
+                                >${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong
+                              >`
+                      }
+                    </span>
                   </div>
-                  ${
-                    res.alternativaSeccionSuperior
-                      ? html`
-                          <p class="m3-body m3-num">
-                            Con
-                            <strong
-                              >${formatearNumeroAr(res.alternativaSeccionSuperior.seccionSiguienteMm2, 1)}
-                              mm²</strong
+
+                  <div class="pildora-norma m3-num">
+                    <div class="norma-detalle">
+                      <span>
+                        Mín. IEC (≤ ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %):
+                        <strong
+                          >${dim.conductoresPorFase} ×
+                          ${formatearNumeroAr(seccionRecMm2, seccionRecMm2 % 1 === 0 ? 0 : 1)}
+                          mm²</strong
+                        >
+                      </span>
+                      <span class="norma-sub">
+                        γ = ${formatearNumeroAr(dim.conductividadConservadoraMporOhmMm2, 2)}
+                        (${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}) ·
+                        ${
+                          dim.usoModeloCompletoConReactancia
+                            ? `x = ${formatearNumeroAr(dim.reactanciaAplicadaOhmPorKm, 2)} Ω/km`
+                            : 'x = 0'
+                        }
+                        ${
+                          dim.afinacionTermica?.permiteReducirSeccion
+                            ? ` · Afinada θ = ${formatearNumeroAr(dim.afinacionTermica.temperaturaRealConductorC, 0)} °C`
+                            : ''
+                        }
+                      </span>
+                    </div>
+                    ${
+                      difiereDeRecomendada
+                        ? html`
+                            <button
+                              type="button"
+                              class="btn-aplicar"
+                              @click=${() => vm.caidaVm.aplicarSeccionRecomendada()}
                             >
-                            caería ≈
-                            <strong
-                              >${formatearNumeroAr(res.alternativaSeccionSuperior.caidaCentralV, 1)}
-                              V</strong
-                            >
-                            (${formatearNumeroAr(res.alternativaSeccionSuperior.caidaCentralPorcentaje, 1)}
-                            %).
-                          </p>
-                        `
-                      : null
-                  }
+                              Aplicar
+                            </button>
+                          `
+                        : null
+                    }
+                  </div>
                 `
+          }
+          ${
+            alertaImportante
+              ? html`
+                  <div class="aviso-compacto" role="status">
+                    ${iconoAdvertencia()}
+                    <span>${alertaImportante}</span>
+                  </div>
+                `
+              : null
           }
           ${
             res.interpretacion
@@ -409,7 +553,7 @@ export class IebaVistaCaida extends LitElement {
           </div>
 
           <div class="chips-fila" role="group" aria-label="Sección del cable">
-            ${SECCIONES_NORMALIZADAS_MM2.slice(0, 7).map((s) => {
+            ${SECCIONES_COMERCIALES_IEC_MM2.map((s) => {
               const activo = Math.abs(s - est.seccionMm2) < 1e-6;
               return html`
                 <button
@@ -429,26 +573,43 @@ export class IebaVistaCaida extends LitElement {
               type="button"
               class="m3-field-btn"
               @click=${() =>
-                this.abrirTeclado('Largo aproximado', 'm', est.largoM, (v) =>
-                  vm.caidaVm.actualizar({ largoM: Math.max(1, v) }),
+                this.abrirTeclado('Largo simple de la línea', 'm', est.largoM, (v) =>
+                  vm.caidaVm.actualizar({ largoM: Math.max(0.5, v) }),
                 )}
             >
-              <small>Largo aprox.</small>
+              <small>Largo simple</small>
               <span>${formatearNumeroAr(est.largoM, 0)} m</span>
             </button>
 
-            <button
-              type="button"
-              class="m3-field-btn"
-              @click=${() =>
-                this.abrirTeclado('Corriente', 'A', est.corrienteA, (v) =>
-                  vm.caidaVm.actualizar({ corrienteA: Math.max(0, v) }),
-                )}
-            >
-              <small>Corriente (pinza)</small>
-              <span>${formatearNumeroAr(est.corrienteA, 1)} A</span>
-            </button>
-
+            ${
+              est.modoCarga === 'potencia'
+                ? html`
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado('Potencia activa', 'W', est.potenciaW, (v) =>
+                          vm.caidaVm.actualizar({ potenciaW: Math.max(0, v) }),
+                        )}
+                    >
+                      <small>Potencia P</small>
+                      <span>${formatearNumeroAr(est.potenciaW, 0)} W</span>
+                    </button>
+                  `
+                : html`
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado('Corriente', 'A', est.corrienteA, (v) =>
+                          vm.caidaVm.actualizar({ corrienteA: Math.max(0, v) }),
+                        )}
+                    >
+                      <small>${esContraste ? 'Corriente (pinza)' : 'Corriente I'}</small>
+                      <span>${formatearNumeroAr(est.corrienteA, 1)} A</span>
+                    </button>
+                  `
+            }
             ${
               esContraste
                 ? html`
@@ -482,12 +643,42 @@ export class IebaVistaCaida extends LitElement {
                       <span>${formatearNumeroAr(est.tensionExtremoV, 1)} V</span>
                     </button>
                   `
-                : null
+                : html`
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado(
+                          'Caída admisible (verificar AEA)',
+                          '%',
+                          est.caidaAdmisiblePorcentaje,
+                          (v) =>
+                            vm.caidaVm.actualizar({
+                              caidaAdmisiblePorcentaje: Math.min(20, Math.max(0.5, v)),
+                            }),
+                        )}
+                    >
+                      <small>ΔU máx. (AEA)</small>
+                      <span>${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        vm.caidaVm.actualizar({
+                          aislamiento: est.aislamiento === 'pvc_70' ? 'xlpe_90' : 'pvc_70',
+                        })}
+                    >
+                      <small>Aislamiento</small>
+                      <span>${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}</span>
+                    </button>
+                  `
             }
           </div>
 
           <details class="afinar">
-            <summary>Afinar (Mono/Tri, margen de largo, temp., nombre)</summary>
+            <summary>Afinar (Mono/Tri/CC, P/cos φ, Al, paralelo n, térmica)</summary>
             <div class="afinar-cuerpo">
               <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
                 <button
@@ -504,8 +695,109 @@ export class IebaVistaCaida extends LitElement {
                 >
                   380 V Tri
                 </button>
+                <button
+                  type="button"
+                  aria-pressed=${est.sistema === 'continua' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.cambiarSistema('continua')}
+                >
+                  CC
+                </button>
               </div>
+
+              <div class="m3-segmented" role="group" aria-label="Material conductor">
+                <button
+                  type="button"
+                  aria-pressed=${est.material === 'cobre' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ material: 'cobre' })}
+                >
+                  Cobre (Cu)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed=${est.material === 'aluminio' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ material: 'aluminio' })}
+                >
+                  Aluminio (Al)
+                </button>
+              </div>
+
+              <div class="m3-segmented" role="group" aria-label="Ingreso de carga">
+                <button
+                  type="button"
+                  aria-pressed=${est.modoCarga === 'corriente' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ modoCarga: 'corriente' })}
+                >
+                  Por Corriente (A)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed=${est.modoCarga === 'potencia' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ modoCarga: 'potencia' })}
+                >
+                  Por Potencia (W)
+                </button>
+              </div>
+
               <div class="grilla-campos">
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.abrirTeclado('Tensión nominal U', 'V', est.tensionNominalV, (v) =>
+                      vm.caidaVm.actualizar({ tensionNominalV: Math.max(1, v) }),
+                    )}
+                >
+                  <small>Tensión U</small>
+                  <span>${formatearNumeroAr(est.tensionNominalV, 0)} V</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  ?disabled=${est.sistema === 'continua'}
+                  @click=${() =>
+                    this.abrirTeclado('Factor de potencia cos φ', '', est.cosPhi, (v) =>
+                      vm.caidaVm.actualizar({ cosPhi: Math.min(1, Math.max(0.1, v)) }),
+                    )}
+                >
+                  <small>cos φ</small>
+                  <span>${formatearNumeroAr(dim.cosPhiEfectivo, 2)}</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.abrirTeclado(
+                      'Conductores por fase (n)',
+                      'cond.',
+                      est.conductoresPorFase,
+                      (v) =>
+                        vm.caidaVm.actualizar({
+                          conductoresPorFase: Math.min(12, Math.max(1, Math.round(v))),
+                        }),
+                    )}
+                >
+                  <small>Paralelo (n)</small>
+                  <span>${est.conductoresPorFase} × fase</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  ?disabled=${est.sistema === 'continua'}
+                  @click=${() =>
+                    this.abrirTeclado(
+                      'Reactancia inductiva x',
+                      'Ω/km',
+                      est.reactanciaOhmPorKm,
+                      (v) => vm.caidaVm.actualizar({ reactanciaOhmPorKm: Math.max(0, v) }),
+                    )}
+                >
+                  <small>Reactancia x</small>
+                  <span>${formatearNumeroAr(est.reactanciaOhmPorKm, 2)} Ω/km</span>
+                </button>
+
                 <button
                   type="button"
                   class="m3-field-btn"
@@ -517,22 +809,109 @@ export class IebaVistaCaida extends LitElement {
                   <small>Margen largo</small>
                   <span>±${formatearNumeroAr(est.margenLargoM, 0)} m</span>
                 </button>
+
                 <button
                   type="button"
                   class="m3-field-btn"
                   @click=${() =>
                     this.abrirTeclado(
-                      'Temperatura estimada',
+                      'Temp. del cable en ensayo',
                       '°C',
                       est.temperaturaC,
                       (v) => vm.caidaVm.actualizar({ temperaturaC: v }),
                       true,
                     )}
                 >
-                  <small>Temperatura</small>
+                  <small>Temp. ensayo</small>
                   <span>${formatearNumeroAr(est.temperaturaC, 0)} °C</span>
                 </button>
               </div>
+
+              ${
+                est.sistema !== 'continua'
+                  ? html`
+                      <label class="fila-toggle">
+                        <input
+                          type="checkbox"
+                          .checked=${est.conductoresSeparados}
+                          @change=${(ev: Event) =>
+                            vm.caidaVm.actualizar({
+                              conductoresSeparados: (ev.target as HTMLInputElement).checked,
+                            })}
+                        />
+                        <span>Conductores separados físicamente (x = 0,08 deja de ser válido)</span>
+                      </label>
+
+                      <label class="fila-toggle">
+                        <input
+                          type="checkbox"
+                          .checked=${est.despreciarReactanciaSiPermitido}
+                          @change=${(ev: Event) =>
+                            vm.caidaVm.actualizar({
+                              despreciarReactanciaSiPermitido: (ev.target as HTMLInputElement)
+                                .checked,
+                            })}
+                        />
+                        <span>Despreciar reactancia (x = 0, solo Cu &lt; 35 / Al &lt; 70 mm²)</span>
+                      </label>
+                    `
+                  : null
+              }
+
+              <label class="fila-toggle">
+                <input
+                  type="checkbox"
+                  .checked=${est.usarAfinacionTermica}
+                  @change=${(ev: Event) =>
+                    vm.caidaVm.actualizar({
+                      usarAfinacionTermica: (ev.target as HTMLInputElement).checked,
+                    })}
+                />
+                <span>Afinación térmica (θ real con θ₀ e I_máx corregida)</span>
+              </label>
+
+              ${
+                est.usarAfinacionTermica
+                  ? html`
+                      <div class="grilla-campos">
+                        <button
+                          type="button"
+                          class="m3-field-btn"
+                          @click=${() =>
+                            this.abrirTeclado(
+                              'Temperatura ambiente θ₀',
+                              '°C',
+                              est.temperaturaAmbienteAfinacionC,
+                              (v) => vm.caidaVm.actualizar({ temperaturaAmbienteAfinacionC: v }),
+                              true,
+                            )}
+                        >
+                          <small>Ambiente θ₀</small>
+                          <span>${formatearNumeroAr(est.temperaturaAmbienteAfinacionC, 0)} °C</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="m3-field-btn"
+                          @click=${() =>
+                            this.abrirTeclado(
+                              'I_máx corregida del tendido',
+                              'A',
+                              est.corrienteMaxAdmisibleA,
+                              (v) =>
+                                vm.caidaVm.actualizar({
+                                  corrienteMaxAdmisibleA: Math.max(0.5, v),
+                                }),
+                            )}
+                        >
+                          <small>I_máx correg.</small>
+                          <span>${formatearNumeroAr(est.corrienteMaxAdmisibleA, 1)} A</span>
+                        </button>
+                      </div>
+                    `
+                  : null
+              }
+
               <div class="m3-field-group">
                 <label class="m3-field-label" for="sector-caida"
                   >Nombre del circuito (para informe)</label

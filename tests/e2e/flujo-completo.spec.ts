@@ -23,6 +23,10 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
   }) => {
     await page.goto('/');
     await expect(page.getByText('Caída de tensión esperada')).toBeVisible();
+    // Verificar resumen normativo IEC 60364-5-52 visible en 1 pantalla y alternar aislamiento
+    await expect(page.locator('ieba-vista-caida')).toContainText('Mín. IEC');
+    await page.getByRole('button', { name: /Aislamiento/ }).click();
+    await expect(page.locator('ieba-vista-caida')).toContainText('XLPE 90 °C');
 
     // 1. Caída ΔV: pasar a «Tablero vs Boca», ingresar 220 V y 210 V con 10 A -> fuera de lo esperado
     await page.getByRole('button', { name: 'Tablero vs Boca' }).click();
