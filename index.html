@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';"
+    />
+    <meta name="theme-color" content="#0B3C5D" />
+    <meta
+      name="description"
+      content="Calculadora eléctrica IEBA: medición de lazo y caída de tensión con propagación de incertidumbre, 100 % offline."
+    />
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Calculadora eléctrica IEBA</title>
+  </head>
+  <body>
+    <noscript>
+      <p>Esta aplicación requiere JavaScript habilitado para funcionar sin conexión.</p>
+    </noscript>
+    <ieba-app></ieba-app>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Calculadora eléctrica IEBA">
+  <rect width="64" height="64" rx="14" fill="#0B3C5D"/>
+  <path d="M18 46H25V41A15 15 0 1 1 39 41V46H46V52H34V40A9 9 0 1 0 30 40V52H18Z" fill="#E8F4FC"/>
+  <path d="M35 16L24 33H32L29 48L40 31H32Z" fill="#FFC400"/>
+</svg>

@@ -1,0 +1,60 @@
+name: CI Calculadora eléctrica IEBA
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  calidad-y-pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar tipos (TypeScript estricto)
+        run: npm run typecheck
+
+      - name: Lint (ESLint + fronteras MVVM)
+        run: npm run lint
+
+      - name: Verificar formato (Prettier)
+        run: npm run format:check
+
+      - name: Pruebas unitarias, ViewModel (Node) y componentes
+        run: npm run test
+
+      - name: Compilar PWA y verificar presupuesto de tamaño
+        run: npm run build
+
+      - name: Instalar navegador Chromium para Playwright
+        run: npx playwright install chromium
+
+      - name: Pruebas E2E (incluyendo modo offline)
+        env:
+          PLAYWRIGHT_USE_BUNDLED: '1'
+        run: npm run test:e2e
+
+      - name: Auditoría Lighthouse (PWA, accesibilidad y rendimiento >= 95)
+        run: |
+          npm run preview &
+          SERVER_PID=$!
+          npx wait-on http://127.0.0.1:4173 --timeout 30000 || sleep 4
+          npx --yes @lhci/cli@0.14.x autorun \
+            --collect.url=http://127.0.0.1:4173/ \
+            --collect.numberOfRuns=1 \
+            --assert.assertions.categories:performance='["error",{"minScore":0.95}]' \
+            --assert.assertions.categories:accessibility='["error",{"minScore":0.95}]' \
+            --assert.assertions.categories:best-practices='["error",{"minScore":0.95}]' \
+            --assert.assertions.installable-manifest='error' \
+            --assert.assertions.service-worker='error'
+          kill $SERVER_PID

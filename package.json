@@ -1,0 +1,43 @@
+{
+  "name": "calculadora-electrica-ieba",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA offline para electricistas profesionales de CABA/AMBA — Módulo de medición de lazo y caída de tensión.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/check-budget.mjs",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:vm": "vitest run tests/viewmodel",
+    "test:components": "vitest run tests/components",
+    "test:e2e": "playwright test",
+    "icons:generate": "node scripts/generate-icons.mjs",
+    "check:budget": "node scripts/check-budget.mjs",
+    "ci": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
+  },
+  "dependencies": {
+    "lit": "^3.2.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "fake-indexeddb": "^6.0.0",
+    "fast-check": "^3.23.2",
+    "globals": "^15.14.0",
+    "happy-dom": "^15.11.7",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}

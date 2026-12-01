@@ -1,0 +1,163 @@
+/**
+ * Tokens de diseño Material 3 para Calculadora eléctrica IEBA.
+ * Incluye tema claro, tema oscuro y tema de alto contraste para sol directo en obra.
+ * Sin dependencias de fuentes externas para garantizar cero pedidos de red.
+ */
+:root,
+[data-tema='claro'] {
+  /* Colores M3 - Tema claro */
+  --md-sys-color-primary: #0b4f7c;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #cde5ff;
+  --md-sys-color-on-primary-container: #001d32;
+
+  --md-sys-color-secondary: #4f6171;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #d3e5f6;
+  --md-sys-color-on-secondary-container: #0c1d2b;
+
+  --md-sys-color-tertiary: #785900;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #ffdf98;
+  --md-sys-color-on-tertiary-container: #261900;
+
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
+
+  --md-sys-color-ok: #1b6b3a;
+  --md-sys-color-on-ok: #ffffff;
+  --md-sys-color-ok-container: #c7f0d3;
+  --md-sys-color-on-ok-container: #00210e;
+
+  --md-sys-color-warn: #8a5600;
+  --md-sys-color-on-warn: #ffffff;
+  --md-sys-color-warn-container: #ffe2b3;
+  --md-sys-color-on-warn-container: #2c1800;
+
+  --md-sys-color-surface: #f7f9fc;
+  --md-sys-color-surface-dim: #d8dce0;
+  --md-sys-color-surface-container-low: #f1f4f8;
+  --md-sys-color-surface-container: #ebeef3;
+  --md-sys-color-surface-container-high: #e5e8ed;
+  --md-sys-color-surface-container-highest: #dfe3e8;
+  --md-sys-color-on-surface: #181c20;
+  --md-sys-color-on-surface-variant: #414850;
+  --md-sys-color-outline: #717881;
+  --md-sys-color-outline-variant: #c1c7d0;
+  --md-sys-color-inverse-surface: #2d3135;
+  --md-sys-color-inverse-on-surface: #eff1f5;
+  --md-sys-color-inverse-primary: #93ccff;
+
+  /* Tipografía sin pedidos de red */
+  --md-sys-typescale-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --md-sys-typescale-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Formas y espaciado */
+  --md-sys-shape-small: 8px;
+  --md-sys-shape-medium: 12px;
+  --md-sys-shape-large: 16px;
+  --md-sys-shape-extra-large: 28px;
+  --md-sys-shape-full: 9999px;
+
+  /* Objetivos táctiles mínimos (dp ≈ px en CSS móvil estándar) */
+  --ieba-touch-primary: 56px;
+  --ieba-touch-min: 48px;
+  --ieba-touch-gap: 8px;
+  --ieba-nav-height: 76px;
+  --ieba-rail-width: 88px;
+}
+
+[data-tema='oscuro'] {
+  --md-sys-color-primary: #93ccff;
+  --md-sys-color-on-primary: #003353;
+  --md-sys-color-primary-container: #004a76;
+  --md-sys-color-on-primary-container: #cde5ff;
+
+  --md-sys-color-secondary: #b7c9da;
+  --md-sys-color-on-secondary: #223241;
+  --md-sys-color-secondary-container: #384958;
+  --md-sys-color-on-secondary-container: #d3e5f6;
+
+  --md-sys-color-tertiary: #f4be48;
+  --md-sys-color-on-tertiary: #3f2e00;
+  --md-sys-color-tertiary-container: #5b4300;
+  --md-sys-color-on-tertiary-container: #ffdf98;
+
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+
+  --md-sys-color-ok: #88da9f;
+  --md-sys-color-on-ok: #00391c;
+  --md-sys-color-ok-container: #00522b;
+  --md-sys-color-on-ok-container: #c7f0d3;
+
+  --md-sys-color-warn: #ffc066;
+  --md-sys-color-on-warn: #472a00;
+  --md-sys-color-warn-container: #663e00;
+  --md-sys-color-on-warn-container: #ffe2b3;
+
+  --md-sys-color-surface: #101418;
+  --md-sys-color-surface-dim: #101418;
+  --md-sys-color-surface-container-low: #181c20;
+  --md-sys-color-surface-container: #1c2024;
+  --md-sys-color-surface-container-high: #272a2f;
+  --md-sys-color-surface-container-highest: #31353a;
+  --md-sys-color-on-surface: #e0e3e8;
+  --md-sys-color-on-surface-variant: #c1c7d0;
+  --md-sys-color-outline: #8b919a;
+  --md-sys-color-outline-variant: #414850;
+  --md-sys-color-inverse-surface: #e0e3e8;
+  --md-sys-color-inverse-on-surface: #2d3135;
+  --md-sys-color-inverse-primary: #0b4f7c;
+}
+
+/* Tema de alto contraste para lectura bajo sol directo en obra (ratio >= 7:1) */
+[data-tema='sol'] {
+  --md-sys-color-primary: #002a47;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #d7ecff;
+  --md-sys-color-on-primary-container: #001424;
+
+  --md-sys-color-secondary: #1b2833;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #e3ecf5;
+  --md-sys-color-on-secondary-container: #000000;
+
+  --md-sys-color-tertiary: #4d3600;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #fff0bf;
+  --md-sys-color-on-tertiary-container: #1a1100;
+
+  --md-sys-color-error: #8c0000;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffe4e2;
+  --md-sys-color-on-error-container: #2b0000;
+
+  --md-sys-color-ok: #004d23;
+  --md-sys-color-on-ok: #ffffff;
+  --md-sys-color-ok-container: #d8f8e1;
+  --md-sys-color-on-ok-container: #001a0a;
+
+  --md-sys-color-warn: #5e3800;
+  --md-sys-color-on-warn: #ffffff;
+  --md-sys-color-warn-container: #ffebcc;
+  --md-sys-color-on-warn-container: #1c1000;
+
+  --md-sys-color-surface: #ffffff;
+  --md-sys-color-surface-dim: #e6e8ec;
+  --md-sys-color-surface-container-low: #f7f8fa;
+  --md-sys-color-surface-container: #eff1f5;
+  --md-sys-color-surface-container-high: #e4e7ec;
+  --md-sys-color-surface-container-highest: #d7dbe2;
+  --md-sys-color-on-surface: #000000;
+  --md-sys-color-on-surface-variant: #1c2127;
+  --md-sys-color-outline: #000000;
+  --md-sys-color-outline-variant: #3b424b;
+  --md-sys-color-inverse-surface: #000000;
+  --md-sys-color-inverse-on-surface: #ffffff;
+  --md-sys-color-inverse-primary: #a8d8ff;
+}
