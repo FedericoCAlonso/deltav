@@ -6,14 +6,16 @@ export const NOMBRE_BD_IEBA = 'calculadora-electrica-ieba-db';
 /**
  * Versión actual del esquema IndexedDB.
  * - v1: almacenes base (`ajustes`, `instrumentos`, `puentes`, `tablas`, `sesiones`).
- * - v2: agrega índice `por_fecha` en `sesiones` y asegura metadatos de versión en registros existentes.
+ * - v2: agrega índice `por_fecha` en `sesiones`.
+ * - v3: agrega almacén `informe` para el cuaderno de obra multi-escenario.
  */
-export const VERSION_ESQUEMA_BD = 2;
+export const VERSION_ESQUEMA_BD = 3;
 
 /**
  * Nombres tipados de los object stores de IndexedDB.
  */
-export type NombreAlmacen = 'ajustes' | 'instrumentos' | 'puentes' | 'tablas' | 'sesiones';
+export type NombreAlmacen =
+  'ajustes' | 'instrumentos' | 'puentes' | 'tablas' | 'sesiones' | 'informe';
 
 /**
  * Aplica las migraciones incrementales del esquema al abrir o actualizar IndexedDB.
@@ -48,6 +50,12 @@ export function aplicarMigracionesEsquema(
     const almacenSesiones = transaccion.objectStore('sesiones');
     if (!almacenSesiones.indexNames.contains('por_fecha')) {
       almacenSesiones.createIndex('por_fecha', 'fechaModificacionIso', { unique: false });
+    }
+  }
+
+  if (versionAnterior < 3) {
+    if (!db.objectStoreNames.contains('informe')) {
+      db.createObjectStore('informe', { keyPath: 'id' });
     }
   }
 }
@@ -191,6 +199,7 @@ export async function reemplazarTodoEnTransaccion(
     'puentes',
     'tablas',
     'sesiones',
+    'informe',
   ];
   const tx = db.transaction([...almacenes], 'readwrite');
   for (const nombre of almacenes) {

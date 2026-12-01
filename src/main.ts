@@ -19,6 +19,7 @@ async function iniciarAplicacion(): Promise<void> {
     repoEquipamiento: almacenamiento,
     repoSesiones: almacenamiento,
     repoTablas: almacenamiento,
+    repoInforme: almacenamiento,
     servicioRespaldo: almacenamiento,
     servicioPantallaActiva: wakeLock,
   });

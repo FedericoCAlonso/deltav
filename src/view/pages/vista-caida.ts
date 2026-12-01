@@ -1,0 +1,576 @@
+import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
+import { formatearNumeroAr, formatearRangoIntervaloAr } from '../../model/core/formato.js';
+import { centroIntervalo } from '../../model/core/intervalo.js';
+import type { EntradaTransparencia } from '../../model/core/tipos.js';
+import type { ModoCaidaTension } from '../../model/modulos/caida-tension/calculo-caida.js';
+import { SECCIONES_NORMALIZADAS_MM2 } from '../../model/modulos/lazo-caida/tablas.js';
+import type { ManoDominante } from '../../model/repositorios/interfaces.js';
+import type { AppViewModel } from '../../viewmodel/app-vm.js';
+import type { EstadoCaidaVm } from '../../viewmodel/caida-vm.js';
+import {
+  iconoAdvertencia,
+  iconoCheck,
+  iconoError,
+  iconoGuardar,
+  iconoInfo,
+} from '../components/iconos.js';
+import '../components/tarjeta-zona.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
+
+/**
+ * Pantalla 1: Tensión y Corriente (Caída ΔV).
+ * Una sola pantalla directa: elegís modo (Calcular / Tablero vs Boca / Misma boca),
+ * tocás sección + largo + corriente (o tensiones medidas) y arriba ves la respuesta al instante.
+ */
+export class IebaVistaCaida extends LitElement {
+  /** Declaración de propiedades reactivas. */
+  static override properties: PropertyDeclarations = {
+    appVm: { attribute: false },
+    mano: { type: String },
+    estado: { state: true },
+  };
+
+  /** Estilos Material 3 limpios y sin ruido visual. */
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
+
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .hero {
+        padding: 18px 16px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-lowest);
+        box-shadow: var(--md-sys-elevation-1);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .hero-cabecera {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .cifra-principal {
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--md-sys-color-primary);
+        line-height: 1.15;
+      }
+
+      .cifra-sec {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--md-sys-color-on-surface-variant);
+        margin-left: 8px;
+      }
+
+      .pildora-comparativa {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container);
+        font-size: var(--md-sys-typescale-body-medium-size);
+      }
+
+      .chips-fila {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+
+      .chip {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-height: var(--ieba-touch-min);
+        min-width: 56px;
+        padding: 0 14px;
+        border-radius: var(--md-sys-shape-small);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .chip.activo {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        border-color: transparent;
+      }
+
+      .grilla-campos {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--ieba-touch-gap);
+      }
+
+      @media (min-width: 600px) {
+        .grilla-campos {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+
+      .fila-acciones {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        align-items: center;
+      }
+
+      .fila-acciones.zurda {
+        flex-direction: row-reverse;
+      }
+
+      .btn-grow {
+        flex: 1;
+      }
+
+      details.afinar {
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        padding: 2px 12px;
+      }
+
+      details.afinar summary {
+        display: flex;
+        align-items: center;
+        min-height: var(--ieba-touch-min);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        color: var(--md-sys-color-primary);
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .afinar-cuerpo {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 4px 0 12px;
+      }
+    `,
+  ];
+
+  /** Referencia al ViewModel raíz. */
+  declare appVm: AppViewModel | null;
+  /** Preferencia de mano para espejar acciones. */
+  declare mano: ManoDominante;
+  /** Instantánea reactiva del ViewModel de caída. */
+  declare estado: EstadoCaidaVm | null;
+
+  private cancelarSub: (() => void) | null = null;
+
+  /** Inicializa valores por defecto. */
+  constructor() {
+    super();
+    this.appVm = null;
+    this.mano = 'derecha';
+    this.estado = null;
+  }
+
+  /** Suscribe la vista al CaidaViewModel. */
+  protected override willUpdate(cambiadas: Map<string, unknown>): void {
+    if (cambiadas.has('appVm')) {
+      this.cancelarSub?.();
+      this.cancelarSub = null;
+      if (this.appVm) {
+        this.estado = this.appVm.caidaVm.estado.obtener();
+        this.cancelarSub = this.appVm.caidaVm.estado.suscribir((nuevo) => {
+          this.estado = nuevo;
+        });
+      }
+    }
+  }
+
+  /** Cancela suscripción al desmontar. */
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.cancelarSub?.();
+  }
+
+  /** Abre el teclado numérico inferior. */
+  private abrirTeclado(
+    etiqueta: string,
+    unidad: string,
+    actual: number,
+    alConfirmar: (valor: number) => void,
+    permitirNegativo = false,
+  ): void {
+    this.dispatchEvent(
+      new CustomEvent('abrir-teclado', {
+        detail: {
+          etiqueta,
+          unidad,
+          valorInicial: actual.toString().replace('.', ','),
+          permitirNegativo,
+          alConfirmar,
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /** Abre la hoja inferior de transparencia con fórmulas y supuestos. */
+  private verTransparencia(entradas: readonly EntradaTransparencia[]): void {
+    this.dispatchEvent(
+      new CustomEvent('ver-transparencia', {
+        detail: { entradas },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /** Guarda el cálculo o contraste actual en el cuaderno de Obra / Informe. */
+  private guardarEnInforme(est: EstadoCaidaVm, vm: AppViewModel): void {
+    const res = est.resultado;
+    const valorPrincipal =
+      res.caidaMedidaV && res.caidaMedidaPorcentaje !== null
+        ? `ΔV medido ${formatearNumeroAr(centroIntervalo(res.caidaMedidaV), 1)} V (${formatearNumeroAr(res.caidaMedidaPorcentaje, 1)} %) vs esp. ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}`
+        : `ΔV esperado ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')} (${formatearRangoIntervaloAr(res.caidaEsperadaPorcentaje, '%')})`;
+
+    const datosEntrada = `${est.sistema === 'monofasico' ? '220 V Mono' : '380 V Tri'} · ${formatearNumeroAr(est.seccionMm2, 1)} mm² ${est.material} · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(est.corrienteA, 1)} A`;
+    const conclusion =
+      res.interpretacion?.resumen ??
+      `Resistencia de lazo esperada: ${formatearRangoIntervaloAr(res.resistenciaEsperadaOhm, 'Ω')}.`;
+
+    void vm.informeVm.agregarEntrada({
+      sector: est.sector.trim() || 'Circuito sin nombre',
+      tipo: 'caida_tension',
+      valorPrincipal,
+      datosEntrada,
+      zona: res.interpretacion?.zona ?? null,
+      conclusion,
+    });
+  }
+
+  /** Renderiza la pantalla única de Tensión y Corriente. */
+  override render(): TemplateResult {
+    const est = this.estado;
+    const vm = this.appVm;
+    if (!est || !vm) return html`<div class="contenedor"></div>`;
+
+    const res = est.resultado;
+    const modos: readonly { readonly id: ModoCaidaTension; readonly label: string }[] = [
+      { id: 'calcular', label: 'Calcular' },
+      { id: 'tablero_boca', label: 'Tablero vs Boca' },
+      { id: 'misma_boca', label: 'Misma boca' },
+    ];
+
+    const esContraste = est.modo !== 'calcular';
+    const centroEspV = centroIntervalo(res.caidaEsperadaV);
+    const centroEspPct = centroIntervalo(res.caidaEsperadaPorcentaje);
+    const centroMedV = res.caidaMedidaV ? centroIntervalo(res.caidaMedidaV) : null;
+
+    return html`
+      <div class="contenedor">
+        <!-- RESULTADO INSTANTÁNEO ARRIBA -->
+        <section class="hero" aria-label="Resultado de caída de tensión">
+          <div class="hero-cabecera">
+            <span class="m3-title-small">
+              ${esContraste ? 'Contraste medido vs esperado' : 'Caída de tensión esperada'}
+            </span>
+            ${
+              res.interpretacion
+                ? html`
+                    <span
+                      class=${`m3-badge ${res.interpretacion.zona === 'compatible' ? 'ok' : res.interpretacion.zona === 'no_concluyente' ? 'warn' : 'error'}`}
+                    >
+                      ${
+                        res.interpretacion.zona === 'compatible'
+                          ? iconoCheck()
+                          : res.interpretacion.zona === 'no_concluyente'
+                            ? iconoAdvertencia()
+                            : iconoError()
+                      }
+                      ${res.interpretacion.etiquetaZona}
+                    </span>
+                  `
+                : html`
+                    <span class="m3-badge tonal m3-num">
+                      R lazo ≈ ${formatearRangoIntervaloAr(res.resistenciaEsperadaOhm, 'Ω')}
+                    </span>
+                  `
+            }
+          </div>
+
+          ${
+            esContraste && centroMedV !== null && res.caidaMedidaPorcentaje !== null
+              ? html`
+                  <div class="m3-num">
+                    <span class="cifra-principal">${formatearNumeroAr(centroMedV, 1)} V</span>
+                    <span class="cifra-sec"
+                      >(${formatearNumeroAr(res.caidaMedidaPorcentaje, 1)} %)</span
+                    >
+                  </div>
+                  <div class="pildora-comparativa m3-num">
+                    <span>
+                      Esperado:
+                      <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong>
+                    </span>
+                    ${
+                      res.resistenciaAparenteOhm
+                        ? html`
+                            <span>
+                              R real ≈
+                              <strong
+                                >${formatearRangoIntervaloAr(res.resistenciaAparenteOhm, 'Ω')}</strong
+                              >
+                            </span>
+                          `
+                        : null
+                    }
+                  </div>
+                `
+              : html`
+                  <div class="m3-num">
+                    <span class="cifra-principal">${formatearNumeroAr(centroEspV, 1)} V</span>
+                    <span class="cifra-sec">(${formatearNumeroAr(centroEspPct, 1)} %)</span>
+                  </div>
+                  <div class="pildora-comparativa m3-num">
+                    <span
+                      >Rango:
+                      <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong></span
+                    >
+                    <span>
+                      En boca:
+                      <strong
+                        >${formatearRangoIntervaloAr(res.tensionFinalEstimadaV, 'V', 0)}</strong
+                      >
+                    </span>
+                  </div>
+                  ${
+                    res.alternativaSeccionSuperior
+                      ? html`
+                          <p class="m3-body m3-num">
+                            Con
+                            <strong
+                              >${formatearNumeroAr(res.alternativaSeccionSuperior.seccionSiguienteMm2, 1)}
+                              mm²</strong
+                            >
+                            caería ≈
+                            <strong
+                              >${formatearNumeroAr(res.alternativaSeccionSuperior.caidaCentralV, 1)}
+                              V</strong
+                            >
+                            (${formatearNumeroAr(res.alternativaSeccionSuperior.caidaCentralPorcentaje, 1)}
+                            %).
+                          </p>
+                        `
+                      : null
+                  }
+                `
+          }
+          ${
+            res.interpretacion
+              ? html`<ieba-tarjeta-zona .interpretacion=${res.interpretacion}></ieba-tarjeta-zona>`
+              : null
+          }
+        </section>
+
+        <!-- ENTRADAS DIRECTAS EN ZONA DE PULGAR -->
+        <section class="m3-card" aria-label="Datos del tramo y medición">
+          <div class="m3-segmented" role="group" aria-label="Modo de trabajo">
+            ${modos.map(
+              (m) => html`
+                <button
+                  type="button"
+                  aria-pressed=${est.modo === m.id ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ modo: m.id })}
+                >
+                  ${est.modo === m.id ? iconoCheck() : null} ${m.label}
+                </button>
+              `,
+            )}
+          </div>
+
+          <div class="chips-fila" role="group" aria-label="Sección del cable">
+            ${SECCIONES_NORMALIZADAS_MM2.slice(0, 7).map((s) => {
+              const activo = Math.abs(s - est.seccionMm2) < 1e-6;
+              return html`
+                <button
+                  type="button"
+                  class=${`chip m3-num ${activo ? 'activo' : ''}`}
+                  aria-pressed=${activo ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.actualizar({ seccionMm2: s })}
+                >
+                  ${activo ? iconoCheck() : null} ${formatearNumeroAr(s, s % 1 === 0 ? 0 : 1)} mm²
+                </button>
+              `;
+            })}
+          </div>
+
+          <div class="grilla-campos">
+            <button
+              type="button"
+              class="m3-field-btn"
+              @click=${() =>
+                this.abrirTeclado('Largo aproximado', 'm', est.largoM, (v) =>
+                  vm.caidaVm.actualizar({ largoM: Math.max(1, v) }),
+                )}
+            >
+              <small>Largo aprox.</small>
+              <span>${formatearNumeroAr(est.largoM, 0)} m</span>
+            </button>
+
+            <button
+              type="button"
+              class="m3-field-btn"
+              @click=${() =>
+                this.abrirTeclado('Corriente', 'A', est.corrienteA, (v) =>
+                  vm.caidaVm.actualizar({ corrienteA: Math.max(0, v) }),
+                )}
+            >
+              <small>Corriente (pinza)</small>
+              <span>${formatearNumeroAr(est.corrienteA, 1)} A</span>
+            </button>
+
+            ${
+              esContraste
+                ? html`
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado(
+                          est.modo === 'misma_boca' ? 'Tensión sin carga' : 'Tensión en tablero',
+                          'V',
+                          est.tensionOrigenV,
+                          (v) => vm.caidaVm.actualizar({ tensionOrigenV: v }),
+                        )}
+                    >
+                      <small>${est.modo === 'misma_boca' ? 'V sin carga' : 'V tablero'}</small>
+                      <span>${formatearNumeroAr(est.tensionOrigenV, 1)} V</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado(
+                          est.modo === 'misma_boca' ? 'Tensión con carga' : 'Tensión en boca',
+                          'V',
+                          est.tensionExtremoV,
+                          (v) => vm.caidaVm.actualizar({ tensionExtremoV: v }),
+                        )}
+                    >
+                      <small>${est.modo === 'misma_boca' ? 'V con carga' : 'V boca'}</small>
+                      <span>${formatearNumeroAr(est.tensionExtremoV, 1)} V</span>
+                    </button>
+                  `
+                : null
+            }
+          </div>
+
+          <details class="afinar">
+            <summary>Afinar (Mono/Tri, margen de largo, temp., nombre)</summary>
+            <div class="afinar-cuerpo">
+              <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
+                <button
+                  type="button"
+                  aria-pressed=${est.sistema === 'monofasico' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.cambiarSistema('monofasico')}
+                >
+                  220 V Mono
+                </button>
+                <button
+                  type="button"
+                  aria-pressed=${est.sistema === 'trifasico' ? 'true' : 'false'}
+                  @click=${() => vm.caidaVm.cambiarSistema('trifasico')}
+                >
+                  380 V Tri
+                </button>
+              </div>
+              <div class="grilla-campos">
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.abrirTeclado('Margen del largo (±)', 'm', est.margenLargoM, (v) =>
+                      vm.caidaVm.actualizar({ margenLargoM: Math.max(0, v) }),
+                    )}
+                >
+                  <small>Margen largo</small>
+                  <span>±${formatearNumeroAr(est.margenLargoM, 0)} m</span>
+                </button>
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.abrirTeclado(
+                      'Temperatura estimada',
+                      '°C',
+                      est.temperaturaC,
+                      (v) => vm.caidaVm.actualizar({ temperaturaC: v }),
+                      true,
+                    )}
+                >
+                  <small>Temperatura</small>
+                  <span>${formatearNumeroAr(est.temperaturaC, 0)} °C</span>
+                </button>
+              </div>
+              <div class="m3-field-group">
+                <label class="m3-field-label" for="sector-caida"
+                  >Nombre del circuito (para informe)</label
+                >
+                <input
+                  id="sector-caida"
+                  class="m3-input"
+                  type="text"
+                  .value=${est.sector}
+                  @input=${(ev: Event) =>
+                    vm.caidaVm.actualizar({ sector: (ev.target as HTMLInputElement).value })}
+                />
+              </div>
+            </div>
+          </details>
+
+          <div class=${`fila-acciones ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
+            <button
+              type="button"
+              class="m3-btn m3-btn-text"
+              @click=${() => this.verTransparencia(res.transparencia)}
+            >
+              ${iconoInfo()} Cuentas
+            </button>
+            <button
+              type="button"
+              class="m3-btn m3-btn-lg m3-btn-tonal btn-grow"
+              @click=${() => this.guardarEnInforme(est, vm)}
+            >
+              ${iconoGuardar()} Guardar en informe
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+}
+
+if (!customElements.get('ieba-vista-caida')) {
+  customElements.define('ieba-vista-caida', IebaVistaCaida);
+}

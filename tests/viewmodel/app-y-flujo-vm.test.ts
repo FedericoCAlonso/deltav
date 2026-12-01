@@ -107,8 +107,8 @@ describe('ViewModels completos en entorno Node puro (sin DOM)', () => {
     });
     expect(app.circuitoVm.estado.obtener().resultado).not.toBeNull();
 
-    // Navegar a Medición activa Wake Lock automáticamente
-    await app.navegar('medicion');
+    // Navegar a Lazo activa Wake Lock automáticamente
+    await app.navegar('lazo');
     expect(activar).toHaveBeenCalledTimes(1);
     expect(app.estado.obtener().pantallaActiva).toBe(true);
 
@@ -165,10 +165,30 @@ describe('ViewModels completos en entorno Node puro (sin DOM)', () => {
     await app.eliminarSesionGuardada(guardada.id);
     expect(app.estado.obtener().sesiones).toHaveLength(0);
 
-    // Salir de Medición libera Wake Lock
-    await app.navegar('ajustes');
+    // Salir de medición libera Wake Lock
+    await app.navegar('informe');
     expect(desactivar).toHaveBeenCalledTimes(1);
     expect(app.estado.obtener().pantallaActiva).toBe(false);
+
+    // Probar los nuevos ViewModels simples (Caída ΔV, Lazo 1 lectura, Fuga e Informe)
+    app.caidaVm.actualizar({ modo: 'tablero_boca', tensionOrigenV: 220, tensionExtremoV: 211 });
+    expect(app.caidaVm.estado.obtener().resultado.interpretacion?.zona).toBe('claramente_fuera');
+
+    app.lazoSimpleVm.actualizar({ lecturaUnicaOhm: 0.42, largoM: 30, margenLargoM: 5 });
+    expect(app.lazoSimpleVm.estado.obtener().largoEquivalenteM).toBeGreaterThan(20);
+
+    app.fugaVm.actualizar({ submodo: 'pinza', fugaDirectaMa: 20, sensibilidadMa: 30 });
+    expect(app.fugaVm.estado.obtener().resultadoPinza.zona).toBe('claramente_fuera');
+
+    await app.informeVm.agregarEntrada({
+      sector: 'Cocina',
+      tipo: 'caida_tension',
+      valorPrincipal: '9,0 V',
+      datosEntrada: '2,5 mm² · 30 m · 10 A',
+      zona: 'claramente_fuera',
+      conclusion: 'Revisar empalme.',
+    });
+    expect(app.informeVm.generarTextoInforme()).toContain('Cocina');
   });
 
   it('calibración de puentes, tablas normativas verificables y evaluación del control en arco', async () => {

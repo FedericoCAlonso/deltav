@@ -6,13 +6,14 @@ import type { IebaAppShell } from '../../src/view/app-shell.js';
 import { AppViewModel } from '../../src/viewmodel/app-vm.js';
 
 describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
-  it('renderiza navegación de 4 destinos, cambia de vista y muestra snackbar de actualización SW', async () => {
+  it('renderiza los 4 destinos de campo, abre hoja de ajustes y muestra snackbar de actualización SW', async () => {
     const db = new AlmacenamientoIndexedDb(`comp-shell-${Date.now()}`);
     const vm = new AppViewModel({
       repoAjustes: db,
       repoEquipamiento: db,
       repoSesiones: db,
       repoTablas: db,
+      repoInforme: db,
       servicioRespaldo: db,
     });
     await vm.inicializar();
@@ -36,10 +37,14 @@ describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
     btnSnack?.click();
     expect(aplicar).toHaveBeenCalledTimes(1);
 
-    // Navegar a Medición
-    await vm.navegar('medicion');
+    // Navegar a Lazo Ω y Fuga / MΩ
+    await vm.navegar('lazo');
     await elemento.updateComplete;
-    expect(elemento.shadowRoot?.querySelector('ieba-vista-medicion')).not.toBeNull();
+    expect(elemento.shadowRoot?.querySelector('ieba-vista-lazo-simple')).not.toBeNull();
+
+    await vm.navegar('fuga');
+    await elemento.updateComplete;
+    expect(elemento.shadowRoot?.querySelector('ieba-vista-fuga')).not.toBeNull();
 
     elemento.remove();
     await db.cerrar();

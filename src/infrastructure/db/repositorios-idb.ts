@@ -14,8 +14,10 @@ import {
 import type {
   AjustesAplicacion,
   CopiaRespaldoDatos,
+  EntradaInformeObra,
   RepositorioAjustes,
   RepositorioEquipamiento,
+  RepositorioInforme,
   RepositorioSesiones,
   RepositorioTablas,
   SesionMedicionGuardada,
@@ -61,7 +63,12 @@ export function crearAjustesIniciales(): AjustesAplicacion {
  * Contenedor de repositorios respaldados por una instancia de IndexedDB con respaldo JSON.
  */
 export class AlmacenamientoIndexedDb
-  implements RepositorioEquipamiento, RepositorioSesiones, RepositorioTablas, RepositorioAjustes
+  implements
+    RepositorioEquipamiento,
+    RepositorioSesiones,
+    RepositorioTablas,
+    RepositorioAjustes,
+    RepositorioInforme
 {
   /** Promesa compartida de la conexión abierta a IndexedDB. */
   private readonly dbPromesa: Promise<IDBDatabase>;
@@ -197,17 +204,45 @@ export class AlmacenamientoIndexedDb
     await guardarRegistro(db, 'ajustes', ajustes);
   }
 
+  /** Lista todas las entradas del cuaderno de Obra / Informe de la más reciente a la más antigua. */
+  async listarEntradasInforme(): Promise<readonly EntradaInformeObra[]> {
+    const db = await this.dbPromesa;
+    const todas = await obtenerTodosLosRegistros<EntradaInformeObra>(db, 'informe');
+    return [...todas].sort((a, b) => b.fechaIso.localeCompare(a.fechaIso));
+  }
+
+  /** Guarda una entrada en el cuaderno de Obra / Informe. */
+  async guardarEntradaInforme(entrada: EntradaInformeObra): Promise<void> {
+    const db = await this.dbPromesa;
+    await guardarRegistro(db, 'informe', entrada);
+  }
+
+  /** Elimina una entrada del cuaderno de Obra / Informe. */
+  async eliminarEntradaInforme(id: string): Promise<void> {
+    const db = await this.dbPromesa;
+    await eliminarRegistroPorClave(db, 'informe', id);
+  }
+
+  /** Elimina todas las entradas del cuaderno de Obra / Informe. */
+  async limpiarInforme(): Promise<void> {
+    const actuales = await this.listarEntradasInforme();
+    for (const item of actuales) {
+      await this.eliminarEntradaInforme(item.id);
+    }
+  }
+
   /**
-   * Exporta todo el estado local (ajustes, instrumentos, puentes, tablas y sesiones) como JSON.
+   * Exporta todo el estado local (ajustes, instrumentos, puentes, tablas, sesiones e informe) como JSON.
    * @returns Cadena JSON lista para respaldo offline.
    */
   async exportarRespaldoJson(): Promise<string> {
-    const [ajustes, instrumentos, puentes, tablas, sesiones] = await Promise.all([
+    const [ajustes, instrumentos, puentes, tablas, sesiones, informe] = await Promise.all([
       this.obtenerAjustes(),
       this.listarInstrumentos(),
       this.listarPuentes(),
       this.listarTablas(),
       this.listarSesiones(),
+      this.listarEntradasInforme(),
     ]);
     const respaldo: CopiaRespaldoDatos = {
       versionEsquema: VERSION_ESQUEMA_BD,
@@ -218,6 +253,7 @@ export class AlmacenamientoIndexedDb
       puentes,
       tablas,
       sesiones,
+      informe,
     };
     return serializarRespaldoJson(respaldo);
   }
@@ -239,6 +275,7 @@ export class AlmacenamientoIndexedDb
       puentes: validacion.datos.puentes,
       tablas: validacion.datos.tablas,
       sesiones: validacion.datos.sesiones,
+      informe: validacion.datos.informe ?? [],
     });
     return validacion;
   }

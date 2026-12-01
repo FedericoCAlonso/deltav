@@ -728,7 +728,7 @@ export class IebaVistaCircuito extends LitElement {
               type="button"
               class="m3-btn m3-btn-lg m3-btn-filled btn-grow"
               @click=${() => {
-                void vm.navegar('medicion');
+                void vm.navegar('lazo');
               }}
             >
               Ir a medir lazo →

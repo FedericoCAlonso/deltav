@@ -7,7 +7,8 @@ import {
   iconoAltoContraste,
   iconoCerrar,
   iconoCircuito,
-  iconoEquipo,
+  iconoFuga,
+  iconoInforme,
   iconoLuna,
   iconoMedicion,
   iconoSol,
@@ -16,9 +17,11 @@ import './components/hoja-inferior.js';
 import './components/panel-transparencia.js';
 import './components/teclado-numerico.js';
 import './pages/vista-ajustes.js';
-import './pages/vista-circuito.js';
+import './pages/vista-caida.js';
 import './pages/vista-equipamiento.js';
-import './pages/vista-medicion.js';
+import './pages/vista-fuga.js';
+import './pages/vista-informe.js';
+import './pages/vista-lazo-simple.js';
 import { RESET_SHADOW_CSS } from './styles/shadow-reset.js';
 
 /**
@@ -35,10 +38,9 @@ interface EstadoTecladoHost {
 
 /**
  * Shell raíz Material 3 de Calculadora eléctrica IEBA.
- * - Top App Bar M3 con cambio rápido de tema (claro / oscuro / sol directo) en 1 toque.
- * - Navigation Bar inferior (80 dp) en compacto (< 600 px) con indicador pill 64×32 dp en el ícono.
- * - Navigation Rail lateral (84 dp) en medio y expandido (>= 600 px), espejable para mano izquierda.
- * - Snackbar Material 3 para avisos, «Deshacer» y actualización de Service Worker.
+ * - 4 herramientas directas de una sola pantalla en la barra inferior / riel lateral:
+ *   Caída ΔV · Lazo Ω · Fuga / MΩ · Informe.
+ * - Ajustes, instrumento, puentes, tablas AEA y respaldo JSON en hoja modal desde la Top App Bar.
  */
 export class IebaAppShell extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -47,6 +49,7 @@ export class IebaAppShell extends LitElement {
     estadoApp: { state: true },
     teclado: { state: true },
     transparenciaEntradas: { state: true },
+    tabAjustes: { state: true },
   };
 
   /** Estilos Material 3 fieles a la especificación de navegación adaptativa y snackbar. */
@@ -66,7 +69,6 @@ export class IebaAppShell extends LitElement {
         min-height: 100dvh;
       }
 
-      /* Top App Bar Material 3 (Small) */
       .barra-superior {
         position: sticky;
         top: 0;
@@ -76,7 +78,7 @@ export class IebaAppShell extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 6px 12px 6px 16px;
+        padding: 6px 8px 6px 16px;
         background: var(--md-sys-color-surface);
         border-bottom: 1px solid var(--md-sys-color-outline-variant);
       }
@@ -97,7 +99,7 @@ export class IebaAppShell extends LitElement {
         text-overflow: ellipsis;
       }
 
-      .subtitulo-modulo {
+      .subtitulo {
         font-size: var(--md-sys-typescale-label-medium-size);
         color: var(--md-sys-color-on-surface-variant);
       }
@@ -105,7 +107,7 @@ export class IebaAppShell extends LitElement {
       .acciones-top {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 2px;
       }
 
       .cuerpo {
@@ -117,7 +119,7 @@ export class IebaAppShell extends LitElement {
       main {
         flex: 1;
         width: 100%;
-        max-width: 840px;
+        max-width: 780px;
         margin: 0 auto;
         padding: 14px 16px calc(var(--ieba-nav-height) + 20px);
       }
@@ -129,7 +131,7 @@ export class IebaAppShell extends LitElement {
         right: 0;
         bottom: 0;
         height: var(--ieba-nav-height);
-        padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
         background: var(--md-sys-color-surface-container);
         border-top: 1px solid var(--md-sys-color-outline-variant);
         display: grid;
@@ -225,7 +227,10 @@ export class IebaAppShell extends LitElement {
         }
       }
 
-      /* Snackbar Material 3 */
+      .hoja-ajustes-tabs {
+        margin-bottom: 14px;
+      }
+
       .snackbar {
         position: fixed;
         left: 16px;
@@ -303,16 +308,17 @@ export class IebaAppShell extends LitElement {
     `,
   ];
 
-  /** Referencia al ViewModel raíz inyectada desde `main.ts` o pruebas. */
+  /** Referencia al ViewModel raíz. */
   declare appVm: AppViewModel | null;
   /** Instantánea reactiva del estado global. */
   declare estadoApp: EstadoAppVm | null;
   /** Estado del teclado numérico compartido. */
   declare teclado: EstadoTecladoHost;
-  /** Entradas activas en la hoja inferior de transparencia (null si cerrada). */
+  /** Entradas activas en la hoja inferior de transparencia. */
   declare transparenciaEntradas: readonly EntradaTransparencia[] | null;
+  /** Subpestaña activa dentro de la hoja de Ajustes (general vs instrumento/puentes). */
+  declare tabAjustes: 'general' | 'equipo';
 
-  /** Cancelador de suscripción al ViewModel raíz. */
   private cancelarSuscripcion: (() => void) | null = null;
 
   /** Inicializa el estado local del shell. */
@@ -329,16 +335,17 @@ export class IebaAppShell extends LitElement {
       alConfirmar: null,
     };
     this.transparenciaEntradas = null;
+    this.tabAjustes = 'general';
   }
 
-  /** Aplica el atributo `data-tema` al documento raíz cuando cambia el tema visual. */
+  /** Sincroniza el atributo `data-tema` en el documento raíz. */
   private sincronizarTemaDocumento(tema: string): void {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-tema', tema);
     }
   }
 
-  /** Suscribe el shell al AppViewModel cuando se asigna la propiedad `appVm`. */
+  /** Suscribe el shell al AppViewModel. */
   protected override willUpdate(cambiadas: Map<string, unknown>): void {
     if (cambiadas.has('appVm')) {
       this.cancelarSuscripcion?.();
@@ -354,7 +361,7 @@ export class IebaAppShell extends LitElement {
     }
   }
 
-  /** Limpia suscripciones al desconectar. */
+  /** Cancela suscripción al desmontar. */
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.cancelarSuscripcion?.();
@@ -365,7 +372,7 @@ export class IebaAppShell extends LitElement {
     this.appVm?.notificarActualizacionSw(aplicar);
   }
 
-  /** Cicla el tema visual en un toque desde la barra superior (claro → oscuro → sol directo). */
+  /** Cicla el tema visual en un toque (claro → oscuro → sol directo). */
   private ciclarTema(): void {
     const actual = this.estadoApp?.ajustes.tema ?? 'claro';
     const proximo: TemaVisual =
@@ -400,7 +407,7 @@ export class IebaAppShell extends LitElement {
     this.transparenciaEntradas = ev.detail.entradas;
   }
 
-  /** Renderiza la navegación adaptativa M3, la vista activa, hojas inferiores, teclado y snackbar. */
+  /** Renderiza la navegación adaptativa M3, la herramienta activa, hojas modales y snackbar. */
   override render(): TemplateResult {
     const vm = this.appVm;
     const app = this.estadoApp;
@@ -410,10 +417,10 @@ export class IebaAppShell extends LitElement {
       readonly etiqueta: string;
       readonly icono: () => TemplateResult;
     }[] = [
-      { id: 'circuito', etiqueta: 'Circuito', icono: iconoCircuito },
-      { id: 'medicion', etiqueta: 'Medición', icono: iconoMedicion },
-      { id: 'equipo', etiqueta: 'Equipo', icono: iconoEquipo },
-      { id: 'ajustes', etiqueta: 'Ajustes', icono: iconoAjustes },
+      { id: 'caida', etiqueta: 'Caída ΔV', icono: iconoCircuito },
+      { id: 'lazo', etiqueta: 'Lazo Ω', icono: iconoMedicion },
+      { id: 'fuga', etiqueta: 'Fuga / MΩ', icono: iconoFuga },
+      { id: 'informe', etiqueta: 'Informe', icono: iconoInforme },
     ];
 
     const mano = app?.ajustes.mano ?? 'derecha';
@@ -436,7 +443,7 @@ export class IebaAppShell extends LitElement {
         <header class="barra-superior">
           <div class="titulo-grupo">
             <h1>Calculadora eléctrica IEBA</h1>
-            <span class="subtitulo-modulo">Lazo y caída de tensión · Offline</span>
+            <span class="subtitulo">Diseño · Verificación · Fallas (offline)</span>
           </div>
           <div class="acciones-top">
             <button
@@ -453,6 +460,15 @@ export class IebaAppShell extends LitElement {
                     ? iconoLuna()
                     : iconoAltoContraste()
               }
+            </button>
+            <button
+              type="button"
+              class="m3-icon-btn"
+              aria-label="Ajustes y equipo"
+              title="Ajustes, instrumento y tablas"
+              @click=${() => vm?.establecerAjustesAbiertos(true)}
+            >
+              ${iconoAjustes()}
             </button>
           </div>
         </header>
@@ -483,29 +499,58 @@ export class IebaAppShell extends LitElement {
             ${
               !vm || !app
                 ? html`<p class="m3-body">Inicializando Calculadora eléctrica IEBA…</p>`
-                : app.destino === 'circuito'
-                  ? html`<ieba-vista-circuito .appVm=${vm} .mano=${mano}></ieba-vista-circuito>`
-                  : app.destino === 'medicion'
-                    ? html`
-                        <ieba-vista-medicion
-                          .appVm=${vm}
-                          .mano=${mano}
-                          .controlArcoHabilitado=${app.ajustes.controlArcoHabilitado}
-                          .pantallaActiva=${app.pantallaActiva}
-                          .pantallaActivaSoportada=${app.pantallaActivaSoportada}
-                        ></ieba-vista-medicion>
-                      `
-                    : app.destino === 'equipo'
-                      ? html`
-                          <ieba-vista-equipamiento
-                            .appVm=${vm}
-                            .mano=${mano}
-                          ></ieba-vista-equipamiento>
-                        `
-                      : html`<ieba-vista-ajustes .appVm=${vm}></ieba-vista-ajustes>`
+                : app.destino === 'caida'
+                  ? html`<ieba-vista-caida .appVm=${vm} .mano=${mano}></ieba-vista-caida>`
+                  : app.destino === 'lazo'
+                    ? html`<ieba-vista-lazo-simple
+                        .appVm=${vm}
+                        .mano=${mano}
+                      ></ieba-vista-lazo-simple>`
+                    : app.destino === 'fuga'
+                      ? html`<ieba-vista-fuga .appVm=${vm} .mano=${mano}></ieba-vista-fuga>`
+                      : html`<ieba-vista-informe .appVm=${vm} .mano=${mano}></ieba-vista-informe>`
             }
           </main>
         </div>
+
+        <!-- HOJA MODAL DE AJUSTES, INSTRUMENTO Y TABLAS -->
+        <ieba-hoja-inferior
+          .abierta=${app?.ajustesAbiertos ?? false}
+          titulo="Ajustes, instrumento y tablas"
+          @cerrar=${() => vm?.establecerAjustesAbiertos(false)}
+        >
+          <div class="m3-segmented hoja-ajustes-tabs" role="group" aria-label="Sección de ajustes">
+            <button
+              type="button"
+              aria-pressed=${this.tabAjustes === 'general' ? 'true' : 'false'}
+              @click=${() => {
+                this.tabAjustes = 'general';
+              }}
+            >
+              General y Tablas
+            </button>
+            <button
+              type="button"
+              aria-pressed=${this.tabAjustes === 'equipo' ? 'true' : 'false'}
+              @click=${() => {
+                this.tabAjustes = 'equipo';
+              }}
+            >
+              Instrumento y Puentes
+            </button>
+          </div>
+
+          ${
+            vm
+              ? this.tabAjustes === 'general'
+                ? html`<ieba-vista-ajustes .appVm=${vm}></ieba-vista-ajustes>`
+                : html`<ieba-vista-equipamiento
+                    .appVm=${vm}
+                    .mano=${mano}
+                  ></ieba-vista-equipamiento>`
+              : null
+          }
+        </ieba-hoja-inferior>
 
         <ieba-teclado-numerico
           .abierto=${this.teclado.abierto}

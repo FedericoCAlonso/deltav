@@ -37,12 +37,12 @@ test.describe('PWA offline, seguridad CSP y adaptación Material 3', () => {
 
     // Verifica objetivos táctiles mínimos (>= 48 px en navegación y >= 56 px en botón primario)
     const cajaPrimario = await page
-      .getByRole('button', { name: 'Ir a medir lazo →' })
+      .getByRole('button', { name: /Guardar en informe/ })
       .boundingBox();
     expect(cajaPrimario).not.toBeNull();
     expect(cajaPrimario?.height ?? 0).toBeGreaterThanOrEqual(56);
 
-    const cajaNav = await page.getByRole('button', { name: 'Medición' }).boundingBox();
+    const cajaNav = await page.getByRole('button', { name: 'Lazo Ω' }).boundingBox();
     expect(cajaNav).not.toBeNull();
     expect(cajaNav?.height ?? 0).toBeGreaterThanOrEqual(48);
 
@@ -66,10 +66,8 @@ test.describe('PWA offline, seguridad CSP y adaptación Material 3', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Calculadora eléctrica IEBA' })).toBeVisible();
-    await page.getByRole('button', { name: 'Ajustes' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Tablas normativas (AEA 90364)' }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
+    await expect(page.getByRole('button', { name: /Megóhmetro/ })).toBeVisible();
     await context.setOffline(false);
 
     // Verifica adaptación a riel lateral en ventana expandida (>= 600 px)

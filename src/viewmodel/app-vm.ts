@@ -7,26 +7,33 @@ import {
 } from '../model/core/tipos.js';
 import type {
   AjustesAplicacion,
+  EntradaInformeObra,
   ManoDominante,
   RegistroEvaluacionArco,
   RepositorioAjustes,
   RepositorioEquipamiento,
+  RepositorioInforme,
   RepositorioSesiones,
   RepositorioTablas,
   SesionMedicionGuardada,
   TemaVisual,
 } from '../model/repositorios/interfaces.js';
+import { CaidaViewModel } from './caida-vm.js';
 import { CircuitoViewModel } from './circuito-vm.js';
 import { EquipamientoViewModel } from './equipamiento-vm.js';
 import { EvaluacionArcoViewModel } from './evaluacion-arco-vm.js';
+import { FugaViewModel } from './fuga-vm.js';
+import { InformeViewModel } from './informe-vm.js';
+import { LazoSimpleViewModel } from './lazo-simple-vm.js';
 import { MedicionViewModel } from './medicion-vm.js';
 import { EstadoObservable } from './observable.js';
 import { TablasViewModel } from './tablas-vm.js';
 
 /**
- * Destinos principales de la barra de navegación inferior (compacto) y riel lateral (medio/expandido).
+ * Destinos principales de la barra de navegación: 4 herramientas directas de trabajo en obra.
+ * Los ajustes, equipo y tablas viven en una hoja accesible desde la barra superior para no cargar la navegación.
  */
-export type DestinoNavegacion = 'circuito' | 'medicion' | 'equipo' | 'ajustes';
+export type DestinoNavegacion = 'caida' | 'lazo' | 'fuga' | 'informe';
 
 /**
  * Contrato abstracto de respaldo JSON para mantener el ViewModel desacoplado de IndexedDB.
@@ -67,8 +74,10 @@ export interface MensajeSnackbar {
  * Estado observable del shell principal de la aplicación.
  */
 export interface EstadoAppVm {
-  /** Destino activo de navegación. */
+  /** Herramienta activa en la barra de navegación. */
   readonly destino: DestinoNavegacion;
+  /** Controla la hoja modal de Ajustes, Instrumento y Tablas accesible desde la Top App Bar. */
+  readonly ajustesAbiertos: boolean;
   /** Ajustes globales cargados (tema, mano, umbrales, constantes, arco experimental). */
   readonly ajustes: AjustesAplicacion;
   /** Lista de sesiones guardadas offline. */
@@ -97,25 +106,55 @@ export interface DependenciasAppVm {
   readonly repoEquipamiento: RepositorioEquipamiento;
   readonly repoSesiones: RepositorioSesiones;
   readonly repoTablas: RepositorioTablas;
+  readonly repoInforme?: RepositorioInforme;
   readonly servicioRespaldo?: ServicioRespaldo;
   readonly servicioPantallaActiva?: ServicioPantallaActiva;
 }
 
+/** Repositorio en memoria por defecto si las pruebas no inyectan `repoInforme`. */
+function crearRepoInformeMemoria(): RepositorioInforme {
+  let entradas: EntradaInformeObra[] = [];
+  return {
+    listarEntradasInforme: async () => [...entradas],
+    guardarEntradaInforme: async (e) => {
+      entradas = [e, ...entradas.filter((x) => x.id !== e.id)];
+    },
+    eliminarEntradaInforme: async (id) => {
+      entradas = entradas.filter((x) => x.id !== id);
+    },
+    limpiarInforme: async () => {
+      entradas = [];
+    },
+  };
+}
+
 /**
- * ViewModel raíz de la Calculadora eléctrica IEBA: coordina sub-ViewModels,
- * navegación, tema, espejado diestro/zurdo, sesiones, respaldo JSON y snackbar con deshacer.
+ * ViewModel raíz de la Calculadora eléctrica IEBA: coordina las 4 herramientas directas de campo
+ * (Caída ΔV, Lazo Ω, Fuga / Megóhmetro e Informe de obra) más la configuración de equipo/tablas.
  */
 export class AppViewModel {
   /** Almacén observable del shell global. */
   readonly estado: EstadoObservable<EstadoAppVm>;
 
-  /** ViewModel de configuración de circuito y cálculo esperado. */
+  /** ViewModel directo de Tensión y Corriente (Caída ΔV). */
+  readonly caidaVm: CaidaViewModel;
+
+  /** ViewModel directo de Continuidad / Lazo Ω (1 lectura + despeje opcional). */
+  readonly lazoSimpleVm: LazoSimpleViewModel;
+
+  /** ViewModel directo de Fuga (pinza mA) y Aislación (megóhmetro MΩ). */
+  readonly fugaVm: FugaViewModel;
+
+  /** ViewModel del Cuaderno de Obra / Informe. */
+  readonly informeVm: InformeViewModel;
+
+  /** ViewModel avanzado de circuito (conservado para sesiones y pruebas). */
   readonly circuitoVm: CircuitoViewModel;
 
   /** ViewModel de perfiles de instrumento y calibración de puentes. */
   readonly equipamientoVm: EquipamientoViewModel;
 
-  /** ViewModel del flujo guiado de medición, despeje y coherencia. */
+  /** ViewModel avanzado de medición de pares y linealidad. */
   readonly medicionVm: MedicionViewModel;
 
   /** ViewModel de tablas normativas editables y versionadas. */
@@ -129,6 +168,9 @@ export class AppViewModel {
 
   /** Contador interno para identificar mensajes de snackbar. */
   private contadorSnackbar = 0;
+
+  /** Temporizador de cierre automático para snackbars informativos. */
+  private temporizadorSnackbar: ReturnType<typeof setTimeout> | null = null;
 
   /** Callback guardado para aplicar una actualización pendiente del Service Worker. */
   private aplicarActualizacionSwFn: (() => void) | null = null;
@@ -152,7 +194,8 @@ export class AppViewModel {
     };
 
     this.estado = new EstadoObservable<EstadoAppVm>({
-      destino: 'circuito',
+      destino: 'caida',
+      ajustesAbiertos: false,
       ajustes: ajustesPorDefecto,
       sesiones: [],
       sesionActivaId: null,
@@ -168,25 +211,41 @@ export class AppViewModel {
       this.mostrarSnackbar(mensaje, textoAccion, alAccionar);
     };
 
-    this.circuitoVm = new CircuitoViewModel(
-      (material: MaterialConductor) => this.estado.obtener().ajustes.constantesMaterial[material],
-    );
+    const obtenerConstantes = (material: MaterialConductor): ConstantesMaterial =>
+      this.estado.obtener().ajustes.constantesMaterial[material];
+    const obtenerUmbrales = (): UmbralesDecision => this.estado.obtener().ajustes.umbrales;
+
+    this.circuitoVm = new CircuitoViewModel(obtenerConstantes);
 
     this.equipamientoVm = new EquipamientoViewModel(
       deps.repoEquipamiento,
-      () => this.estado.obtener().ajustes.umbrales,
+      obtenerUmbrales,
       async (id) => {
         await this.actualizarAjustes({ instrumentoActivoId: id });
         this.medicionVm.recalcular();
+        this.lazoSimpleVm.refrescar();
       },
       notificar,
     );
+
+    this.caidaVm = new CaidaViewModel(obtenerConstantes, obtenerUmbrales);
+
+    this.lazoSimpleVm = new LazoSimpleViewModel(
+      obtenerConstantes,
+      () => this.equipamientoVm.obtenerInstrumentoActivo(),
+      () => this.equipamientoVm.estado.obtener().puentes,
+      obtenerUmbrales,
+    );
+
+    this.fugaVm = new FugaViewModel();
+
+    this.informeVm = new InformeViewModel(deps.repoInforme ?? crearRepoInformeMemoria(), notificar);
 
     this.medicionVm = new MedicionViewModel(
       () => this.circuitoVm.estado.obtener().parametros,
       () => this.equipamientoVm.obtenerInstrumentoActivo(),
       () => this.equipamientoVm.estado.obtener().puentes,
-      () => this.estado.obtener().ajustes.umbrales,
+      obtenerUmbrales,
       notificar,
     );
 
@@ -199,12 +258,12 @@ export class AppViewModel {
       },
     );
 
-    // Mantiene sincronizada la medición cuando cambian parámetros del circuito o del equipamiento
     this.circuitoVm.estado.suscribir((estadoCircuito) => {
       this.medicionVm.sincronizarConSistema(estadoCircuito.parametros.sistema);
     });
     this.equipamientoVm.estado.suscribir(() => {
       this.medicionVm.recalcular();
+      this.lazoSimpleVm.refrescar();
     });
   }
 
@@ -215,10 +274,13 @@ export class AppViewModel {
     await Promise.all([
       this.equipamientoVm.cargar(ajustes.instrumentoActivoId),
       this.tablasVm.cargar(),
+      this.informeVm.cargar(),
     ]);
     const sesiones = await this.deps.repoSesiones.listarSesiones();
     this.circuitoVm.sincronizarConstantesMaterial();
     this.evaluacionArcoVm.cargarRegistros(ajustes.evaluacionesArco);
+    this.caidaVm.refrescar();
+    this.lazoSimpleVm.refrescar();
     this.medicionVm.recalcular();
 
     this.estado.actualizar((ant) => ({
@@ -228,11 +290,16 @@ export class AppViewModel {
     }));
   }
 
-  /** Cambia la sección principal activa; gestiona Wake Lock automáticamente al entrar/salir de Medición. */
+  /** Cambia la herramienta activa; activa Wake Lock en las herramientas de medición en vivo. */
   async navegar(destino: DestinoNavegacion): Promise<void> {
-    this.estado.actualizar((ant) => ({ ...ant, destino }));
+    this.estado.actualizar((ant) => ({
+      ...ant,
+      destino,
+      snackbar: ant.actualizacionDisponible ? ant.snackbar : null,
+    }));
     if (this.deps.servicioPantallaActiva) {
-      if (destino === 'medicion') {
+      const esMedicion = destino === 'lazo' || destino === 'fuga';
+      if (esMedicion) {
         const activo = await this.deps.servicioPantallaActiva.activar();
         this.estado.actualizar((ant) => ({ ...ant, pantallaActiva: activo }));
       } else if (this.estado.obtener().pantallaActiva) {
@@ -242,7 +309,12 @@ export class AppViewModel {
     }
   }
 
-  /** Alterna manualmente el bloqueo de pantalla encendida durante medición. */
+  /** Abre o cierra la hoja modal de Ajustes, Instrumento y Tablas. */
+  establecerAjustesAbiertos(abierto: boolean): void {
+    this.estado.actualizar((ant) => ({ ...ant, ajustesAbiertos: abierto }));
+  }
+
+  /** Alterna manualmente el bloqueo de pantalla encendida. */
   async alternarPantallaActiva(): Promise<void> {
     if (!this.deps.servicioPantallaActiva) return;
     if (this.estado.obtener().pantallaActiva) {
@@ -268,20 +340,37 @@ export class AppViewModel {
     });
   }
 
-  /** Muestra un mensaje en el snackbar inferior con acción opcional (por ejemplo «Deshacer»). */
+  /** Muestra un mensaje en el snackbar inferior con cierre automático (4 s si no es actualización SW). */
   mostrarSnackbar(mensaje: string, textoAccion?: string, alAccionar?: () => void): void {
+    if (this.temporizadorSnackbar) {
+      clearTimeout(this.temporizadorSnackbar);
+      this.temporizadorSnackbar = null;
+    }
     this.contadorSnackbar += 1;
+    const idActual = this.contadorSnackbar;
     const nuevo: MensajeSnackbar = {
-      id: this.contadorSnackbar,
+      id: idActual,
       mensaje,
       ...(textoAccion !== undefined ? { textoAccion } : {}),
       ...(alAccionar !== undefined ? { alAccionar } : {}),
     };
     this.estado.actualizar((ant) => ({ ...ant, snackbar: nuevo }));
+
+    if (textoAccion !== 'Actualizar') {
+      this.temporizadorSnackbar = setTimeout(() => {
+        if (this.estado.obtener().snackbar?.id === idActual) {
+          this.cerrarSnackbar();
+        }
+      }, 4500);
+    }
   }
 
   /** Cierra el snackbar activo. */
   cerrarSnackbar(): void {
+    if (this.temporizadorSnackbar) {
+      clearTimeout(this.temporizadorSnackbar);
+      this.temporizadorSnackbar = null;
+    }
     this.estado.actualizar((ant) => ({ ...ant, snackbar: null }));
   }
 
@@ -297,7 +386,7 @@ export class AppViewModel {
     await this.actualizarAjustes({ tema });
   }
 
-  /** Cambia la preferencia de mano dominante (derecha o izquierda) espejando controles inferiores. */
+  /** Cambia la preferencia de mano dominante (derecha o izquierda). */
   async cambiarMano(mano: ManoDominante): Promise<void> {
     await this.actualizarAjustes({ mano });
   }
@@ -307,11 +396,13 @@ export class AppViewModel {
     await this.actualizarAjustes({ controlArcoHabilitado: habilitado });
   }
 
-  /** Actualiza uno o más umbrales de decisión y recalcula todas las interpretaciones activas. */
+  /** Actualiza uno o más umbrales de decisión y recalcula todas las vistas. */
   async actualizarUmbrales(parcial: Partial<UmbralesDecision>): Promise<void> {
     const actuales = this.estado.obtener().ajustes.umbrales;
     await this.actualizarAjustes({ umbrales: { ...actuales, ...parcial } });
     this.equipamientoVm.recalcularDerivas();
+    this.caidaVm.refrescar();
+    this.lazoSimpleVm.refrescar();
     this.medicionVm.recalcular();
   }
 
@@ -326,6 +417,8 @@ export class AppViewModel {
       constantesMaterial: { ...actuales, [material]: actualizado },
     });
     this.circuitoVm.sincronizarConstantesMaterial();
+    this.caidaVm.refrescar();
+    this.lazoSimpleVm.refrescar();
     this.medicionVm.recalcular();
   }
 
@@ -364,7 +457,7 @@ export class AppViewModel {
     this.mostrarSnackbar(`Sesión «${sesion.nombre}» cargada.`);
   }
 
-  /** Elimina una sesión guardada ofreciendo Deshacer por snackbar (sin diálogo modal). */
+  /** Elimina una sesión guardada ofreciendo Deshacer por snackbar. */
   async eliminarSesionGuardada(id: string): Promise<void> {
     const eliminada = this.estado.obtener().sesiones.find((s) => s.id === id);
     if (!eliminada) return;

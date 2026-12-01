@@ -3,6 +3,7 @@ import type {
   MaterialConductor,
   ParConductores,
   UmbralesDecision,
+  ZonaInterpretacion,
 } from '../core/tipos.js';
 import type { ParametrosCircuito } from '../modulos/lazo-caida/circuito.js';
 import type { PuntoRecorrido } from '../modulos/lazo-caida/coherencia.js';
@@ -149,6 +150,49 @@ export interface RepositorioAjustes {
 }
 
 /**
+ * Tipo de herramienta desde la cual se guardó un registro en el cuaderno de Obra / Informe.
+ */
+export type TipoEntradaInforme = 'caida_tension' | 'lazo_continuidad' | 'fuga_pinza' | 'megohmetro';
+
+/**
+ * Registro limpio de una verificación o cálculo guardado para el informe de una obra.
+ */
+export interface EntradaInformeObra {
+  /** Identificador único del registro. */
+  readonly id: string;
+  /** Nombre de la obra o cliente (por ejemplo «Depto 4B — Caballito»). */
+  readonly obra: string;
+  /** Circuito o sector verificado (por ejemplo «Toma cocina», «Aire estar»). */
+  readonly sector: string;
+  /** Escenario o instrumento empleado. */
+  readonly tipo: TipoEntradaInforme;
+  /** Fecha ISO del registro. */
+  readonly fechaIso: string;
+  /** Valor principal destacado (por ejemplo «ΔV = 4,8 V (2,2 %)» o «0,44 Ω»). */
+  readonly valorPrincipal: string;
+  /** Datos de contexto resumidos (sección, largo, corriente o tensión de ensayo). */
+  readonly datosEntrada: string;
+  /** Zona de interpretación (o null si fue solo un cálculo de diseño sin medición). */
+  readonly zona: ZonaInterpretacion | null;
+  /** Resumen claro del resultado. */
+  readonly conclusion: string;
+}
+
+/**
+ * Contrato puro de persistencia del cuaderno de Obra / Informe.
+ */
+export interface RepositorioInforme {
+  /** Lista todas las entradas guardadas, de la más reciente a la más antigua. */
+  listarEntradasInforme(): Promise<readonly EntradaInformeObra[]>;
+  /** Guarda una nueva entrada o actualiza una existente. */
+  guardarEntradaInforme(entrada: EntradaInformeObra): Promise<void>;
+  /** Elimina una entrada por identificador. */
+  eliminarEntradaInforme(id: string): Promise<void>;
+  /** Vacía todas las entradas del informe actual. */
+  limpiarInforme(): Promise<void>;
+}
+
+/**
  * Estructura completa y versionada para exportar e importar copias de respaldo JSON.
  */
 export interface CopiaRespaldoDatos {
@@ -168,4 +212,6 @@ export interface CopiaRespaldoDatos {
   readonly tablas: readonly TablaNormativaVersionada[];
   /** Sesiones de medición guardadas. */
   readonly sesiones: readonly SesionMedicionGuardada[];
+  /** Entradas del cuaderno de Obra / Informe (opcional en respaldos v1/v2). */
+  readonly informe?: readonly EntradaInformeObra[];
 }

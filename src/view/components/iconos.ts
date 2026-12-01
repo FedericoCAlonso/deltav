@@ -126,3 +126,27 @@ export function iconoPantallaActiva(clase = 'm3-icono-sm'): TemplateResult {
     clase,
   );
 }
+
+/** Ícono de fuga / aislación (escudo con rayo). */
+export function iconoFuga(clase = 'm3-icono'): TemplateResult {
+  return crearIcono(
+    'M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 15v-4H8.5l4-7v4H15l-4 7z',
+    clase,
+  );
+}
+
+/** Ícono de informe / cuaderno de obra. */
+export function iconoInforme(clase = 'm3-icono'): TemplateResult {
+  return crearIcono(
+    'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z',
+    clase,
+  );
+}
+
+/** Ícono de copiar al portapapeles. */
+export function iconoCopiar(clase = 'm3-icono-sm'): TemplateResult {
+  return crearIcono(
+    'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+    clase,
+  );
+}

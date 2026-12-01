@@ -1,0 +1,340 @@
+import { centroIntervalo, type Intervalo } from '../model/core/intervalo.js';
+import {
+  etiquetaParConductores,
+  type ConstantesMaterial,
+  type IdConductor,
+  type MaterialConductor,
+  type ParConductores,
+  type SistemaElectrico,
+  type UmbralesDecision,
+} from '../model/core/tipos.js';
+import {
+  calcularCircuitoEsperado,
+  resistenciaEsperadaConductor,
+  resistenciaEsperadaPar,
+  seccionDeConductor,
+} from '../model/modulos/lazo-caida/circuito.js';
+import {
+  evaluarRelacionTierraFase,
+  evaluarSimetriaFaseNeutro,
+  type ResultadoRelacionTierraFase,
+  type ResultadoSimetriaFaseNeutro,
+} from '../model/modulos/lazo-caida/coherencia.js';
+import {
+  despejarTriadaConductores,
+  procesarMedicionPar,
+  type ResultadoDespejeTriada,
+  type ResultadoParMedido,
+} from '../model/modulos/lazo-caida/despeje.js';
+import type { PerfilInstrumento } from '../model/modulos/lazo-caida/instrumento.js';
+import {
+  evaluarCompatibilidad,
+  type ResultadoInterpretacion,
+} from '../model/modulos/lazo-caida/interpretacion.js';
+import type { JuegoPuente } from '../model/modulos/lazo-caida/puentes.js';
+import { EstadoObservable } from './observable.js';
+
+/**
+ * Estado observable de la pantalla directa «Lazo Ω» (continuidad y resistencia sin tensión).
+ * Permite contrastar 1 sola lectura al instante, y opcionalmente desplegar 3 lecturas para
+ * separar Fase, Neutro y Tierra en la misma pantalla sin asistentes de pasos.
+ */
+export interface EstadoLazoSimpleVm {
+  /** Monofásico o trifásico. */
+  readonly sistema: SistemaElectrico;
+  /** Material conductor. */
+  readonly material: MaterialConductor;
+  /** Sección de fase y neutro (mm²). */
+  readonly seccionActivosMm2: number;
+  /** Sección de tierra PE (mm²); puede ser menor que los activos con aviso automático. */
+  readonly seccionTierraMm2: number;
+  /** Largo estimado (m). */
+  readonly largoM: number;
+  /** Margen de incertidumbre del largo (±m). */
+  readonly margenLargoM: number;
+  /** Temperatura ambiente estimada (°C). */
+  readonly temperaturaC: number;
+  /** Par de conductores seleccionado (por ejemplo Línea y Neutro, Línea 1 y Línea 2). */
+  readonly parElegido: ParConductores;
+  /** Identificador del puente a descontar (null para no descontar puente). */
+  readonly puenteId: string | null;
+  /** Lectura única medida en el par elegido (Ω), o null si todavía solo se calcula lo esperado. */
+  readonly lecturaUnicaOhm: number | null;
+  /** Nombre corto del sector para guardar en el informe. */
+  readonly sector: string;
+  /** Resistencia esperada del par seleccionado como intervalo (Ω). */
+  readonly esperadoParOhm: Intervalo;
+  /** Aviso automático si la tierra es de menor sección que los conductores activos. */
+  readonly tierraMenorQueActivos: boolean;
+  /** Resultado metrológico de la lectura única (null si aún no se cargó). */
+  readonly resultadoPar: ResultadoParMedido | null;
+  /** Interpretación honesta de la lectura única frente a lo esperado. */
+  readonly interpretacionPar: ResultadoInterpretacion | null;
+  /** Largo equivalente en metros estimado a partir de la lectura única (null si no hay lectura). */
+  readonly largoEquivalenteM: number | null;
+  /** Despliega el bloque opcional de 3 lecturas para separar cada conductor. */
+  readonly despejeAbierto: boolean;
+  /** Lectura medida entre Fase y Neutro (Ω) para el despeje opcional. */
+  readonly lecturaLN: number | null;
+  /** Lectura medida entre Fase y Tierra (Ω) para el despeje opcional. */
+  readonly lecturaLPE: number | null;
+  /** Lectura medida entre Neutro y Tierra (Ω) para el despeje opcional. */
+  readonly lecturaNPE: number | null;
+  /** Resultado del despeje individual (cuando se completan las 3 lecturas). */
+  readonly despeje: ResultadoDespejeTriada | null;
+  /** Interpretación de cada conductor despejado. */
+  readonly interpretacionConductores: Readonly<
+    Partial<Record<IdConductor, ResultadoInterpretacion>>
+  >;
+  /** Control de relación R_PE/R_F independiente del largo. */
+  readonly relacionTierraFase: ResultadoRelacionTierraFase | null;
+  /** Control de simetría Fase vs Neutro. */
+  readonly simetriaFaseNeutro: ResultadoSimetriaFaseNeutro | null;
+}
+
+/** Campos editables de la pantalla Lazo Ω. */
+type CamposLazoEditables = Pick<
+  EstadoLazoSimpleVm,
+  | 'sistema'
+  | 'material'
+  | 'seccionActivosMm2'
+  | 'seccionTierraMm2'
+  | 'largoM'
+  | 'margenLargoM'
+  | 'temperaturaC'
+  | 'parElegido'
+  | 'puenteId'
+  | 'lecturaUnicaOhm'
+  | 'sector'
+  | 'despejeAbierto'
+  | 'lecturaLN'
+  | 'lecturaLPE'
+  | 'lecturaNPE'
+>;
+
+/**
+ * ViewModel simple de Lazo Ω: una lectura en 1 toque, despeje de 3 conductores opcional y plegado.
+ */
+export class LazoSimpleViewModel {
+  /** Almacén observable. */
+  readonly estado: EstadoObservable<EstadoLazoSimpleVm>;
+
+  private readonly obtenerConstantes: (m: MaterialConductor) => ConstantesMaterial;
+  private readonly obtenerInstrumento: () => PerfilInstrumento;
+  private readonly obtenerPuentes: () => readonly JuegoPuente[];
+  private readonly obtenerUmbrales: () => UmbralesDecision;
+
+  /** Construye el ViewModel con parámetros iniciales típicos de obra. */
+  constructor(
+    obtenerConstantes: (m: MaterialConductor) => ConstantesMaterial,
+    obtenerInstrumento: () => PerfilInstrumento,
+    obtenerPuentes: () => readonly JuegoPuente[],
+    obtenerUmbrales: () => UmbralesDecision,
+  ) {
+    this.obtenerConstantes = obtenerConstantes;
+    this.obtenerInstrumento = obtenerInstrumento;
+    this.obtenerPuentes = obtenerPuentes;
+    this.obtenerUmbrales = obtenerUmbrales;
+
+    const iniciales: CamposLazoEditables = {
+      sistema: 'monofasico',
+      material: 'cobre',
+      seccionActivosMm2: 2.5,
+      seccionTierraMm2: 2.5,
+      largoM: 30,
+      margenLargoM: 5,
+      temperaturaC: 25,
+      parElegido: { a: 'L', b: 'N' },
+      puenteId: null,
+      lecturaUnicaOhm: null,
+      sector: 'Línea principal',
+      despejeAbierto: false,
+      lecturaLN: null,
+      lecturaLPE: null,
+      lecturaNPE: null,
+    };
+
+    this.estado = new EstadoObservable<EstadoLazoSimpleVm>(this.recalcular(iniciales));
+  }
+
+  /** Recalcula esperado, contraste de lectura única, largo equivalente y despeje opcional. */
+  private recalcular(datos: CamposLazoEditables): EstadoLazoSimpleVm {
+    const constantes = this.obtenerConstantes(datos.material);
+    const instrumento = this.obtenerInstrumento();
+    const puentes = this.obtenerPuentes();
+    const umbrales = this.obtenerUmbrales();
+    const puente = datos.puenteId ? (puentes.find((p) => p.id === datos.puenteId) ?? null) : null;
+
+    const largoMinM = Math.max(0.5, datos.largoM - Math.abs(datos.margenLargoM));
+    const largoMaxM = Math.max(largoMinM, datos.largoM + Math.abs(datos.margenLargoM));
+
+    const paramsCircuito = {
+      sistema: datos.sistema,
+      tensionNominalV: datos.sistema === 'trifasico' ? 380 : 220,
+      material: datos.material,
+      constantesMaterial: constantes,
+      seccionFaseMm2: datos.seccionActivosMm2,
+      seccionNeutroMm2: datos.seccionActivosMm2,
+      seccionTierraMm2: datos.seccionTierraMm2,
+      largoMinM,
+      largoMaxM,
+      temperaturaMinC: datos.temperaturaC - 3,
+      temperaturaMaxC: datos.temperaturaC + 5,
+      corrienteA: 10,
+      cosPhi: 1,
+      toleranciaSeccionPorcentaje: 0,
+    };
+
+    const circuitoEsp = calcularCircuitoEsperado(paramsCircuito);
+    const bloque = circuitoEsp.conCorreccionTemperatura;
+    const esperadoParOhm = resistenciaEsperadaPar(bloque, datos.parElegido);
+
+    let resultadoPar: ResultadoParMedido | null = null;
+    let interpretacionPar: ResultadoInterpretacion | null = null;
+    let largoEquivalenteM: number | null = null;
+
+    if (datos.lecturaUnicaOhm !== null && datos.lecturaUnicaOhm >= 0) {
+      resultadoPar = procesarMedicionPar(
+        {
+          par: datos.parElegido,
+          lecturasOhm: [datos.lecturaUnicaOhm],
+          puente,
+        },
+        instrumento,
+      );
+      interpretacionPar = evaluarCompatibilidad(
+        resultadoPar.intervaloOhm,
+        esperadoParOhm,
+        umbrales,
+        {
+          nombreMagnitud: `Lazo ${etiquetaParConductores(datos.parElegido)}`,
+          unidad: 'Ω',
+          fuenteDominante: resultadoPar.fuenteDominante,
+          esResistencia: true,
+        },
+      );
+
+      // Largo equivalente directo desde la resistencia neta del par
+      const sA = seccionDeConductor(paramsCircuito, datos.parElegido.a);
+      const sB = seccionDeConductor(paramsCircuito, datos.parElegido.b);
+      const factorT = centroIntervalo(circuitoEsp.factorTemperatura);
+      const ohmPorMetro = constantes.rho20OhmMm2PorM * factorT * (1 / sA + 1 / sB);
+      if (ohmPorMetro > 0 && resultadoPar.mediaNetaOhm > 0) {
+        largoEquivalenteM = resultadoPar.mediaNetaOhm / ohmPorMetro;
+      }
+    }
+
+    // Despeje opcional de 3 conductores si el usuario cargó las 3 lecturas
+    let despeje: ResultadoDespejeTriada | null = null;
+    const interpretacionConductores: Partial<Record<IdConductor, ResultadoInterpretacion>> = {};
+    let relacionTierraFase: ResultadoRelacionTierraFase | null = null;
+    let simetriaFaseNeutro: ResultadoSimetriaFaseNeutro | null = null;
+
+    if (datos.lecturaLN !== null && datos.lecturaLPE !== null && datos.lecturaNPE !== null) {
+      const idFase: IdConductor = datos.sistema === 'trifasico' ? 'L1' : 'L';
+      const pLN = procesarMedicionPar(
+        { par: { a: idFase, b: 'N' }, lecturasOhm: [datos.lecturaLN], puente },
+        instrumento,
+      );
+      const pLPE = procesarMedicionPar(
+        { par: { a: idFase, b: 'PE' }, lecturasOhm: [datos.lecturaLPE], puente },
+        instrumento,
+      );
+      const pNPE = procesarMedicionPar(
+        { par: { a: 'N', b: 'PE' }, lecturasOhm: [datos.lecturaNPE], puente },
+        instrumento,
+      );
+      despeje = despejarTriadaConductores(pLN, pLPE, pNPE);
+
+      for (const idCond of despeje.conductores) {
+        const resCond = despeje.porConductor[idCond];
+        if (resCond) {
+          interpretacionConductores[idCond] = evaluarCompatibilidad(
+            resCond.intervaloOhm,
+            resistenciaEsperadaConductor(bloque, idCond),
+            umbrales,
+            { nombreMagnitud: `Conductor ${idCond}`, unidad: 'Ω', esResistencia: true },
+          );
+        }
+      }
+
+      const rF = despeje.porConductor[idFase]?.intervaloOhm;
+      const rN = despeje.porConductor['N']?.intervaloOhm;
+      const rPE = despeje.porConductor['PE']?.intervaloOhm;
+      if (rF && rPE) {
+        relacionTierraFase = evaluarRelacionTierraFase(
+          rPE,
+          rF,
+          datos.seccionActivosMm2,
+          datos.seccionTierraMm2,
+          umbrales,
+        );
+      }
+      if (rF && rN) {
+        simetriaFaseNeutro = evaluarSimetriaFaseNeutro(
+          rF,
+          rN,
+          datos.seccionActivosMm2,
+          datos.seccionActivosMm2,
+          umbrales,
+        );
+      }
+    }
+
+    return {
+      ...datos,
+      esperadoParOhm,
+      tierraMenorQueActivos: circuitoEsp.tierraMenorQueActivos,
+      resultadoPar,
+      interpretacionPar,
+      largoEquivalenteM,
+      despeje,
+      interpretacionConductores,
+      relacionTierraFase,
+      simetriaFaseNeutro,
+    };
+  }
+
+  /** Actualiza parcialmente los parámetros y recalcula de inmediato. */
+  actualizar(parcial: Partial<CamposLazoEditables>): void {
+    this.estado.actualizar((ant) => {
+      const base: CamposLazoEditables = {
+        sistema: ant.sistema,
+        material: ant.material,
+        seccionActivosMm2: ant.seccionActivosMm2,
+        seccionTierraMm2: ant.seccionTierraMm2,
+        largoM: ant.largoM,
+        margenLargoM: ant.margenLargoM,
+        temperaturaC: ant.temperaturaC,
+        parElegido: ant.parElegido,
+        puenteId: ant.puenteId,
+        lecturaUnicaOhm: ant.lecturaUnicaOhm,
+        sector: ant.sector,
+        despejeAbierto: ant.despejeAbierto,
+        lecturaLN: ant.lecturaLN,
+        lecturaLPE: ant.lecturaLPE,
+        lecturaNPE: ant.lecturaNPE,
+        ...parcial,
+      };
+      return this.recalcular(base);
+    });
+  }
+
+  /** Cambia entre monofásico y trifásico adaptando el par elegido si usaba «L». */
+  cambiarSistema(sistema: SistemaElectrico): void {
+    const parActual = this.estado.obtener().parElegido;
+    const parElegido: ParConductores =
+      sistema === 'trifasico' && (parActual.a === 'L' || parActual.b === 'L')
+        ? { a: 'L1', b: 'N' }
+        : sistema === 'monofasico' &&
+            (parActual.a === 'L1' || parActual.a === 'L2' || parActual.b === 'L2')
+          ? { a: 'L', b: 'N' }
+          : parActual;
+    this.actualizar({ sistema, parElegido });
+  }
+
+  /** Recalcula ante cambios externos de instrumento, puentes o umbrales. */
+  refrescar(): void {
+    this.actualizar({});
+  }
+}
