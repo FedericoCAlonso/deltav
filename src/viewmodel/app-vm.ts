@@ -1,0 +1,411 @@
+import {
+  CONSTANTES_MATERIAL_DEFECTO,
+  UMBRALES_DECISION_DEFECTO,
+  type ConstantesMaterial,
+  type MaterialConductor,
+  type UmbralesDecision,
+} from '../model/core/tipos.js';
+import type {
+  AjustesAplicacion,
+  ManoDominante,
+  RegistroEvaluacionArco,
+  RepositorioAjustes,
+  RepositorioEquipamiento,
+  RepositorioSesiones,
+  RepositorioTablas,
+  SesionMedicionGuardada,
+  TemaVisual,
+} from '../model/repositorios/interfaces.js';
+import { CircuitoViewModel } from './circuito-vm.js';
+import { EquipamientoViewModel } from './equipamiento-vm.js';
+import { EvaluacionArcoViewModel } from './evaluacion-arco-vm.js';
+import { MedicionViewModel } from './medicion-vm.js';
+import { EstadoObservable } from './observable.js';
+import { TablasViewModel } from './tablas-vm.js';
+
+/**
+ * Destinos principales de la barra de navegación inferior (compacto) y riel lateral (medio/expandido).
+ */
+export type DestinoNavegacion = 'circuito' | 'medicion' | 'equipo' | 'ajustes';
+
+/**
+ * Contrato abstracto de respaldo JSON para mantener el ViewModel desacoplado de IndexedDB.
+ */
+export interface ServicioRespaldo {
+  /** Genera un respaldo JSON completo. */
+  exportarRespaldoJson(): Promise<string>;
+  /** Valida e importa un respaldo JSON completo. */
+  importarRespaldoJson(
+    textoJson: string,
+  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }>;
+}
+
+/**
+ * Contrato abstracto opcional de Wake Lock (pantalla encendida durante medición).
+ */
+export interface ServicioPantallaActiva {
+  estaSoportado(): boolean;
+  activar(): Promise<boolean>;
+  desactivar(): Promise<void>;
+}
+
+/**
+ * Mensaje temporal en snackbar inferior con acción opcional (por ejemplo «Deshacer» o «Actualizar»).
+ */
+export interface MensajeSnackbar {
+  /** Identificador monotónico del mensaje. */
+  readonly id: number;
+  /** Texto visible del aviso. */
+  readonly mensaje: string;
+  /** Etiqueta del botón de acción opcional. */
+  readonly textoAccion?: string;
+  /** Acción a ejecutar si el usuario toca el botón. */
+  readonly alAccionar?: () => void;
+}
+
+/**
+ * Estado observable del shell principal de la aplicación.
+ */
+export interface EstadoAppVm {
+  /** Destino activo de navegación. */
+  readonly destino: DestinoNavegacion;
+  /** Ajustes globales cargados (tema, mano, umbrales, constantes, arco experimental). */
+  readonly ajustes: AjustesAplicacion;
+  /** Lista de sesiones guardadas offline. */
+  readonly sesiones: readonly SesionMedicionGuardada[];
+  /** Identificador de la sesión actualmente abierta (o null si es nueva). */
+  readonly sesionActivaId: string | null;
+  /** Indica si el almacenamiento persistente fue otorgado. */
+  readonly almacenamientoPersistente: boolean;
+  /** Indica si la pantalla está retenida encendida por Wake Lock. */
+  readonly pantallaActiva: boolean;
+  /** Indica si el navegador soporta Wake Lock. */
+  readonly pantallaActivaSoportada: boolean;
+  /** Indica si el Service Worker tiene una versión nueva esperando activación. */
+  readonly actualizacionDisponible: boolean;
+  /** Mensaje activo en snackbar (o null si no hay ninguno). */
+  readonly snackbar: MensajeSnackbar | null;
+  /** Indica si la carga inicial desde persistencia terminó. */
+  readonly inicializado: boolean;
+}
+
+/**
+ * Dependencias inyectadas al ViewModel raíz (todas detrás de interfaces puras).
+ */
+export interface DependenciasAppVm {
+  readonly repoAjustes: RepositorioAjustes;
+  readonly repoEquipamiento: RepositorioEquipamiento;
+  readonly repoSesiones: RepositorioSesiones;
+  readonly repoTablas: RepositorioTablas;
+  readonly servicioRespaldo?: ServicioRespaldo;
+  readonly servicioPantallaActiva?: ServicioPantallaActiva;
+}
+
+/**
+ * ViewModel raíz de la Calculadora eléctrica IEBA: coordina sub-ViewModels,
+ * navegación, tema, espejado diestro/zurdo, sesiones, respaldo JSON y snackbar con deshacer.
+ */
+export class AppViewModel {
+  /** Almacén observable del shell global. */
+  readonly estado: EstadoObservable<EstadoAppVm>;
+
+  /** ViewModel de configuración de circuito y cálculo esperado. */
+  readonly circuitoVm: CircuitoViewModel;
+
+  /** ViewModel de perfiles de instrumento y calibración de puentes. */
+  readonly equipamientoVm: EquipamientoViewModel;
+
+  /** ViewModel del flujo guiado de medición, despeje y coherencia. */
+  readonly medicionVm: MedicionViewModel;
+
+  /** ViewModel de tablas normativas editables y versionadas. */
+  readonly tablasVm: TablasViewModel;
+
+  /** ViewModel del banco de pruebas interno para el control en arco experimental. */
+  readonly evaluacionArcoVm: EvaluacionArcoViewModel;
+
+  /** Dependencias inyectadas. */
+  private readonly deps: DependenciasAppVm;
+
+  /** Contador interno para identificar mensajes de snackbar. */
+  private contadorSnackbar = 0;
+
+  /** Callback guardado para aplicar una actualización pendiente del Service Worker. */
+  private aplicarActualizacionSwFn: (() => void) | null = null;
+
+  /** Crea la instancia del ViewModel raíz y enlaza todos los sub-ViewModels. */
+  constructor(deps: DependenciasAppVm) {
+    this.deps = deps;
+
+    const ajustesPorDefecto: AjustesAplicacion = {
+      id: 'ajustes-globales',
+      tema: 'claro',
+      mano: 'derecha',
+      controlArcoHabilitado: false,
+      instrumentoActivoId: 'instrumento-generico-2h',
+      umbrales: { ...UMBRALES_DECISION_DEFECTO },
+      constantesMaterial: {
+        cobre: { ...CONSTANTES_MATERIAL_DEFECTO.cobre },
+        aluminio: { ...CONSTANTES_MATERIAL_DEFECTO.aluminio },
+      },
+      evaluacionesArco: [],
+    };
+
+    this.estado = new EstadoObservable<EstadoAppVm>({
+      destino: 'circuito',
+      ajustes: ajustesPorDefecto,
+      sesiones: [],
+      sesionActivaId: null,
+      almacenamientoPersistente: false,
+      pantallaActiva: false,
+      pantallaActivaSoportada: deps.servicioPantallaActiva?.estaSoportado() ?? false,
+      actualizacionDisponible: false,
+      snackbar: null,
+      inicializado: false,
+    });
+
+    const notificar = (mensaje: string, textoAccion?: string, alAccionar?: () => void): void => {
+      this.mostrarSnackbar(mensaje, textoAccion, alAccionar);
+    };
+
+    this.circuitoVm = new CircuitoViewModel(
+      (material: MaterialConductor) => this.estado.obtener().ajustes.constantesMaterial[material],
+    );
+
+    this.equipamientoVm = new EquipamientoViewModel(
+      deps.repoEquipamiento,
+      () => this.estado.obtener().ajustes.umbrales,
+      async (id) => {
+        await this.actualizarAjustes({ instrumentoActivoId: id });
+        this.medicionVm.recalcular();
+      },
+      notificar,
+    );
+
+    this.medicionVm = new MedicionViewModel(
+      () => this.circuitoVm.estado.obtener().parametros,
+      () => this.equipamientoVm.obtenerInstrumentoActivo(),
+      () => this.equipamientoVm.estado.obtener().puentes,
+      () => this.estado.obtener().ajustes.umbrales,
+      notificar,
+    );
+
+    this.tablasVm = new TablasViewModel(deps.repoTablas, notificar);
+
+    this.evaluacionArcoVm = new EvaluacionArcoViewModel(
+      async (registro: RegistroEvaluacionArco) => {
+        const actuales = this.estado.obtener().ajustes.evaluacionesArco;
+        await this.actualizarAjustes({ evaluacionesArco: [...actuales, registro] });
+      },
+    );
+
+    // Mantiene sincronizada la medición cuando cambian parámetros del circuito o del equipamiento
+    this.circuitoVm.estado.suscribir((estadoCircuito) => {
+      this.medicionVm.sincronizarConSistema(estadoCircuito.parametros.sistema);
+    });
+    this.equipamientoVm.estado.suscribir(() => {
+      this.medicionVm.recalcular();
+    });
+  }
+
+  /** Hidrata todo el estado desde los repositorios locales (IndexedDB o memoria). */
+  async inicializar(): Promise<void> {
+    const ajustes = await this.deps.repoAjustes.obtenerAjustes();
+    this.estado.actualizar((ant) => ({ ...ant, ajustes }));
+    await Promise.all([
+      this.equipamientoVm.cargar(ajustes.instrumentoActivoId),
+      this.tablasVm.cargar(),
+    ]);
+    const sesiones = await this.deps.repoSesiones.listarSesiones();
+    this.circuitoVm.sincronizarConstantesMaterial();
+    this.evaluacionArcoVm.cargarRegistros(ajustes.evaluacionesArco);
+    this.medicionVm.recalcular();
+
+    this.estado.actualizar((ant) => ({
+      ...ant,
+      sesiones,
+      inicializado: true,
+    }));
+  }
+
+  /** Cambia la sección principal activa; gestiona Wake Lock automáticamente al entrar/salir de Medición. */
+  async navegar(destino: DestinoNavegacion): Promise<void> {
+    this.estado.actualizar((ant) => ({ ...ant, destino }));
+    if (this.deps.servicioPantallaActiva) {
+      if (destino === 'medicion') {
+        const activo = await this.deps.servicioPantallaActiva.activar();
+        this.estado.actualizar((ant) => ({ ...ant, pantallaActiva: activo }));
+      } else if (this.estado.obtener().pantallaActiva) {
+        await this.deps.servicioPantallaActiva.desactivar();
+        this.estado.actualizar((ant) => ({ ...ant, pantallaActiva: false }));
+      }
+    }
+  }
+
+  /** Alterna manualmente el bloqueo de pantalla encendida durante medición. */
+  async alternarPantallaActiva(): Promise<void> {
+    if (!this.deps.servicioPantallaActiva) return;
+    if (this.estado.obtener().pantallaActiva) {
+      await this.deps.servicioPantallaActiva.desactivar();
+      this.estado.actualizar((ant) => ({ ...ant, pantallaActiva: false }));
+    } else {
+      const activo = await this.deps.servicioPantallaActiva.activar();
+      this.estado.actualizar((ant) => ({ ...ant, pantallaActiva: activo }));
+    }
+  }
+
+  /** Registra si el navegador otorgó almacenamiento persistente. */
+  establecerAlmacenamientoPersistente(persistente: boolean): void {
+    this.estado.actualizar((ant) => ({ ...ant, almacenamientoPersistente: persistente }));
+  }
+
+  /** Notifica que existe una nueva versión del Service Worker lista para instalar. */
+  notificarActualizacionSw(aplicar: () => void): void {
+    this.aplicarActualizacionSwFn = aplicar;
+    this.estado.actualizar((ant) => ({ ...ant, actualizacionDisponible: true }));
+    this.mostrarSnackbar('Hay una versión nueva disponible.', 'Actualizar', () => {
+      this.aplicarActualizacionSwFn?.();
+    });
+  }
+
+  /** Muestra un mensaje en el snackbar inferior con acción opcional (por ejemplo «Deshacer»). */
+  mostrarSnackbar(mensaje: string, textoAccion?: string, alAccionar?: () => void): void {
+    this.contadorSnackbar += 1;
+    const nuevo: MensajeSnackbar = {
+      id: this.contadorSnackbar,
+      mensaje,
+      ...(textoAccion !== undefined ? { textoAccion } : {}),
+      ...(alAccionar !== undefined ? { alAccionar } : {}),
+    };
+    this.estado.actualizar((ant) => ({ ...ant, snackbar: nuevo }));
+  }
+
+  /** Cierra el snackbar activo. */
+  cerrarSnackbar(): void {
+    this.estado.actualizar((ant) => ({ ...ant, snackbar: null }));
+  }
+
+  /** Actualiza y persiste ajustes globales. */
+  async actualizarAjustes(parcial: Partial<AjustesAplicacion>): Promise<void> {
+    const nuevos: AjustesAplicacion = { ...this.estado.obtener().ajustes, ...parcial };
+    await this.deps.repoAjustes.guardarAjustes(nuevos);
+    this.estado.actualizar((ant) => ({ ...ant, ajustes: nuevos }));
+  }
+
+  /** Cambia el tema visual (claro, oscuro o alto contraste para sol directo). */
+  async cambiarTema(tema: TemaVisual): Promise<void> {
+    await this.actualizarAjustes({ tema });
+  }
+
+  /** Cambia la preferencia de mano dominante (derecha o izquierda) espejando controles inferiores. */
+  async cambiarMano(mano: ManoDominante): Promise<void> {
+    await this.actualizarAjustes({ mano });
+  }
+
+  /** Activa o desactiva el componente experimental de control en arco. */
+  async alternarControlArco(habilitado: boolean): Promise<void> {
+    await this.actualizarAjustes({ controlArcoHabilitado: habilitado });
+  }
+
+  /** Actualiza uno o más umbrales de decisión y recalcula todas las interpretaciones activas. */
+  async actualizarUmbrales(parcial: Partial<UmbralesDecision>): Promise<void> {
+    const actuales = this.estado.obtener().ajustes.umbrales;
+    await this.actualizarAjustes({ umbrales: { ...actuales, ...parcial } });
+    this.equipamientoVm.recalcularDerivas();
+    this.medicionVm.recalcular();
+  }
+
+  /** Actualiza constantes físicas de cobre o aluminio (resistividad / coeficiente térmico). */
+  async actualizarConstantesMaterial(
+    material: MaterialConductor,
+    parcial: Partial<ConstantesMaterial>,
+  ): Promise<void> {
+    const actuales = this.estado.obtener().ajustes.constantesMaterial;
+    const actualizado: ConstantesMaterial = { ...actuales[material], ...parcial };
+    await this.actualizarAjustes({
+      constantesMaterial: { ...actuales, [material]: actualizado },
+    });
+    this.circuitoVm.sincronizarConstantesMaterial();
+    this.medicionVm.recalcular();
+  }
+
+  /** Guarda la sesión actual de circuito y mediciones en persistencia offline. */
+  async guardarSesionActual(): Promise<SesionMedicionGuardada> {
+    const estadoCircuito = this.circuitoVm.estado.obtener();
+    const datosMedicion = this.medicionVm.exportarParaSesion();
+    const id = this.estado.obtener().sesionActivaId ?? `sesion-${Date.now()}`;
+    const sesion: SesionMedicionGuardada = {
+      id,
+      nombre: estadoCircuito.nombreSesion.trim() || 'Sesión sin título',
+      fechaModificacionIso: new Date().toISOString(),
+      circuito: estadoCircuito.parametros,
+      medicionesPares: datosMedicion.medicionesPares,
+      puntosRecorrido: datosMedicion.puntosRecorrido,
+      desenergizadoVerificado: datosMedicion.desenergizadoVerificado,
+    };
+    await this.deps.repoSesiones.guardarSesion(sesion);
+    const sesiones = await this.deps.repoSesiones.listarSesiones();
+    this.estado.actualizar((ant) => ({ ...ant, sesiones, sesionActivaId: id }));
+    this.mostrarSnackbar(`Sesión «${sesion.nombre}» guardada offline.`);
+    return sesion;
+  }
+
+  /** Abre una sesión previamente guardada en IndexedDB. */
+  async cargarSesionGuardada(id: string): Promise<void> {
+    const sesion = await this.deps.repoSesiones.obtenerSesion(id);
+    if (!sesion) return;
+    this.circuitoVm.cargarParametros(sesion.nombre, sesion.circuito);
+    this.medicionVm.cargarSesion(
+      sesion.medicionesPares,
+      sesion.puntosRecorrido,
+      sesion.desenergizadoVerificado,
+    );
+    this.estado.actualizar((ant) => ({ ...ant, sesionActivaId: sesion.id }));
+    this.mostrarSnackbar(`Sesión «${sesion.nombre}» cargada.`);
+  }
+
+  /** Elimina una sesión guardada ofreciendo Deshacer por snackbar (sin diálogo modal). */
+  async eliminarSesionGuardada(id: string): Promise<void> {
+    const eliminada = this.estado.obtener().sesiones.find((s) => s.id === id);
+    if (!eliminada) return;
+    await this.deps.repoSesiones.eliminarSesion(id);
+    const sesiones = await this.deps.repoSesiones.listarSesiones();
+    this.estado.actualizar((ant) => ({
+      ...ant,
+      sesiones,
+      sesionActivaId: ant.sesionActivaId === id ? null : ant.sesionActivaId,
+    }));
+    this.mostrarSnackbar(`Se eliminó «${eliminada.nombre}».`, 'Deshacer', () => {
+      void (async () => {
+        await this.deps.repoSesiones.guardarSesion(eliminada);
+        const restauradas = await this.deps.repoSesiones.listarSesiones();
+        this.estado.actualizar((ant) => ({ ...ant, sesiones: restauradas }));
+      })();
+    });
+  }
+
+  /** Exporta todos los datos locales como texto JSON de copia de respaldo. */
+  async exportarRespaldoJson(): Promise<string | null> {
+    if (!this.deps.servicioRespaldo) return null;
+    return this.deps.servicioRespaldo.exportarRespaldoJson();
+  }
+
+  /** Importa una copia de respaldo JSON validada y recarga todo el estado, con opción Deshacer. */
+  async importarRespaldoJson(textoJson: string): Promise<boolean> {
+    if (!this.deps.servicioRespaldo) return false;
+    const respaldoPrevio = await this.deps.servicioRespaldo.exportarRespaldoJson();
+    const resultado = await this.deps.servicioRespaldo.importarRespaldoJson(textoJson);
+    if (!resultado.ok) {
+      this.mostrarSnackbar(`Error al importar: ${resultado.error}`);
+      return false;
+    }
+    await this.inicializar();
+    this.mostrarSnackbar('Copia de respaldo restaurada correctamente.', 'Deshacer', () => {
+      void (async () => {
+        await this.deps.servicioRespaldo?.importarRespaldoJson(respaldoPrevio);
+        await this.inicializar();
+      })();
+    });
+    return true;
+  }
+}
