@@ -1,25 +1,47 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
+import { AlmacenamientoIndexedDb } from '../../src/infrastructure/db/repositorios-idb.js';
 import '../../src/view/app-shell.js';
 import type { IebaAppShell } from '../../src/view/app-shell.js';
+import { AppViewModel } from '../../src/viewmodel/app-vm.js';
 
-describe('Componente raíz ieba-app', () => {
-  it('renderiza el título y el módulo activo, y muestra snackbar al haber actualización', async () => {
+describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
+  it('renderiza navegación de 4 destinos, cambia de vista y muestra snackbar de actualización SW', async () => {
+    const db = new AlmacenamientoIndexedDb(`comp-shell-${Date.now()}`);
+    const vm = new AppViewModel({
+      repoAjustes: db,
+      repoEquipamiento: db,
+      repoSesiones: db,
+      repoTablas: db,
+      servicioRespaldo: db,
+    });
+    await vm.inicializar();
+
     const elemento = document.createElement('ieba-app') as IebaAppShell;
+    elemento.appVm = vm;
     document.body.appendChild(elemento);
     await elemento.updateComplete;
 
     expect(elemento.shadowRoot?.textContent).toContain('Calculadora eléctrica IEBA');
-    expect(elemento.shadowRoot?.textContent).toContain('Lazo y caída de tensión');
+    const navBotones = elemento.shadowRoot?.querySelectorAll('nav button');
+    expect(navBotones?.length).toBe(4);
 
+    // Probar aviso de actualización SW por snackbar
     const aplicar = vi.fn();
     elemento.mostrarActualizacionDisponible(aplicar);
     await elemento.updateComplete;
 
-    const boton = elemento.shadowRoot?.querySelector<HTMLButtonElement>('.btn-actualizar');
-    expect(boton).not.toBeNull();
-    boton?.click();
+    const btnSnack = elemento.shadowRoot?.querySelector<HTMLButtonElement>('.btn-snack');
+    expect(btnSnack?.textContent?.trim()).toBe('Actualizar');
+    btnSnack?.click();
     expect(aplicar).toHaveBeenCalledTimes(1);
 
+    // Navegar a Medición
+    await vm.navegar('medicion');
+    await elemento.updateComplete;
+    expect(elemento.shadowRoot?.querySelector('ieba-vista-medicion')).not.toBeNull();
+
     elemento.remove();
+    await db.cerrar();
   });
 });
