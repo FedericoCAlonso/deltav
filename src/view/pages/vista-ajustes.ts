@@ -8,6 +8,7 @@ import type { AppViewModel, EstadoAppVm } from '../../viewmodel/app-vm.js';
 import type { EstadoEvaluacionArcoVm } from '../../viewmodel/evaluacion-arco-vm.js';
 import type { EstadoTablasVm } from '../../viewmodel/tablas-vm.js';
 import '../components/control-arco.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Vista declarativa de Ajustes: tema (claro/oscuro/sol directo), mano diestra/zurda,
@@ -25,147 +26,150 @@ export class IebaVistaAjustes extends LitElement {
   };
 
   /** Estilos Material 3 legibles con objetivos táctiles >= 48 dp. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .contenedor {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-bottom: 24px;
-    }
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-bottom: 24px;
+      }
 
-    .tarjeta {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container-low);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+      .tarjeta {
+        padding: 14px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
 
-    h2,
-    h3 {
-      margin: 0;
-      font-size: 1.02rem;
-    }
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1.02rem;
+      }
 
-    p {
-      margin: 0;
-      font-size: 0.9rem;
-      line-height: 1.4;
-    }
+      p {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.4;
+      }
 
-    .fila {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-      flex-wrap: wrap;
-      align-items: center;
-    }
+      .fila {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+        align-items: center;
+      }
 
-    .grilla {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-      gap: var(--ieba-touch-gap);
-    }
+      .grilla {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        gap: var(--ieba-touch-gap);
+      }
 
-    button {
-      font-family: var(--md-sys-typescale-font);
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        font-family: var(--md-sys-typescale-font);
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    button.activo {
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-    }
+      button.activo {
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+      }
 
-    .btn-campo {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      text-align: left;
-      min-height: var(--ieba-touch-primary);
-    }
+      .btn-campo {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        min-height: var(--ieba-touch-primary);
+      }
 
-    .btn-campo small {
-      font-size: 0.76rem;
-      color: var(--md-sys-color-on-surface-variant);
-    }
+      .btn-campo small {
+        font-size: 0.76rem;
+        color: var(--md-sys-color-on-surface-variant);
+      }
 
-    .btn-campo span {
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 0.98rem;
-    }
+      .btn-campo span {
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 0.98rem;
+      }
 
-    .badge-verificar {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: var(--md-sys-shape-full);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-      border: 1px solid var(--md-sys-color-warn);
-      font-size: 0.78rem;
-      font-weight: 800;
-    }
+      .badge-verificar {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: var(--md-sys-shape-full);
+        background: var(--md-sys-color-warn-container);
+        color: var(--md-sys-color-on-warn-container);
+        border: 1px solid var(--md-sys-color-warn);
+        font-size: 0.78rem;
+        font-weight: 800;
+      }
 
-    .badge-ok {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: var(--md-sys-shape-full);
-      background: var(--md-sys-color-ok-container);
-      color: var(--md-sys-color-on-ok-container);
-      border: 1px solid var(--md-sys-color-ok);
-      font-size: 0.78rem;
-      font-weight: 800;
-    }
+      .badge-ok {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: var(--md-sys-shape-full);
+        background: var(--md-sys-color-ok-container);
+        color: var(--md-sys-color-on-ok-container);
+        border: 1px solid var(--md-sys-color-ok);
+        font-size: 0.78rem;
+        font-weight: 800;
+      }
 
-    input[type='text'] {
-      width: 100%;
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-size: 0.92rem;
-    }
+      input[type='text'] {
+        width: 100%;
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.92rem;
+      }
 
-    .fila-tabla {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 8px;
-      border-radius: var(--md-sys-shape-small);
-      background: var(--md-sys-color-surface);
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }
+      .fila-tabla {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border-radius: var(--md-sys-shape-small);
+        background: var(--md-sys-color-surface);
+        border: 1px solid var(--md-sys-color-outline-variant);
+      }
 
-    .mono {
-      font-family: var(--md-sys-typescale-mono);
-      font-weight: 700;
-    }
+      .mono {
+        font-family: var(--md-sys-typescale-mono);
+        font-weight: 700;
+      }
 
-    .oculto {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-    }
-  `;
+      .oculto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+    `,
+  ];
 
   /** Referencia al ViewModel raíz. */
   declare appVm: AppViewModel | null;

@@ -6,6 +6,7 @@ import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoCircuitoVm } from '../../viewmodel/circuito-vm.js';
 import '../components/chips-seccion.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Identificador de campo numérico editable mediante el teclado anclado inferior.
@@ -32,201 +33,204 @@ export class IebaVistaCircuito extends LitElement {
   };
 
   /** Estilos Material 3 responsivos y legibles bajo sol directo. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .contenedor {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-bottom: 24px;
-    }
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-bottom: 24px;
+      }
 
-    .panel-resultados {
-      padding: 16px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-      border: 2px solid var(--md-sys-color-primary);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+      .panel-resultados {
+        padding: 16px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+        border: 2px solid var(--md-sys-color-primary);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
 
-    .grilla-kpi {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-    }
+      .grilla-kpi {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+      }
 
-    .kpi {
-      padding: 10px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }
+      .kpi {
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        border: 1px solid var(--md-sys-color-outline-variant);
+      }
 
-    .kpi-etiqueta {
-      display: block;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--md-sys-color-on-surface-variant);
-    }
+      .kpi-etiqueta {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--md-sys-color-on-surface-variant);
+      }
 
-    .kpi-valor {
-      display: block;
-      margin-top: 2px;
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1.05rem;
-      font-weight: 800;
-    }
+      .kpi-valor {
+        display: block;
+        margin-top: 2px;
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1.05rem;
+        font-weight: 800;
+      }
 
-    .sub {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--md-sys-color-on-surface-variant);
-      margin-top: 2px;
-    }
+      .sub {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--md-sys-color-on-surface-variant);
+        margin-top: 2px;
+      }
 
-    .aviso {
-      padding: 10px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-      border: 1px solid var(--md-sys-color-warn);
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
+      .aviso {
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-warn-container);
+        color: var(--md-sys-color-on-warn-container);
+        border: 1px solid var(--md-sys-color-warn);
+        font-size: 0.88rem;
+        font-weight: 600;
+      }
 
-    .error {
-      padding: 10px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-error-container);
-      color: var(--md-sys-color-on-error-container);
-      border: 1px solid var(--md-sys-color-error);
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
+      .error {
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
+        border: 1px solid var(--md-sys-color-error);
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
 
-    .tarjeta {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container-low);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+      .tarjeta {
+        padding: 14px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
 
-    h2,
-    h3 {
-      margin: 0;
-      font-size: 1rem;
-    }
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1rem;
+      }
 
-    .segmentado {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--ieba-touch-gap);
-    }
+      .segmentado {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--ieba-touch-gap);
+      }
 
-    .grilla-campos {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: var(--ieba-touch-gap);
-    }
+      .grilla-campos {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: var(--ieba-touch-gap);
+      }
 
-    button {
-      font-family: var(--md-sys-typescale-font);
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 700;
-      font-size: 0.92rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        font-family: var(--md-sys-typescale-font);
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 700;
+        font-size: 0.92rem;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    button.activo {
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-    }
+      button.activo {
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+      }
 
-    .btn-campo {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
-      min-height: var(--ieba-touch-primary);
-      text-align: left;
-    }
+      .btn-campo {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        min-height: var(--ieba-touch-primary);
+        text-align: left;
+      }
 
-    .btn-campo small {
-      font-size: 0.76rem;
-      color: var(--md-sys-color-on-surface-variant);
-      font-weight: 600;
-    }
+      .btn-campo small {
+        font-size: 0.76rem;
+        color: var(--md-sys-color-on-surface-variant);
+        font-weight: 600;
+      }
 
-    .btn-campo span {
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1.05rem;
-    }
+      .btn-campo span {
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1.05rem;
+      }
 
-    .fila-acciones {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-      flex-wrap: wrap;
-    }
+      .fila-acciones {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+      }
 
-    .fila-acciones.zurda {
-      flex-direction: row-reverse;
-    }
+      .fila-acciones.zurda {
+        flex-direction: row-reverse;
+      }
 
-    .btn-primario {
-      flex: 2;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-      font-size: 1rem;
-    }
+      .btn-primario {
+        flex: 2;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+        font-size: 1rem;
+      }
 
-    .btn-secundario {
-      flex: 1;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-    }
+      .btn-secundario {
+        flex: 1;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
 
-    input[type='text'] {
-      width: 100%;
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-size: 1rem;
-    }
+      input[type='text'] {
+        width: 100%;
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-size: 1rem;
+      }
 
-    .item-sesion {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 10px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      margin-bottom: 8px;
-    }
-  `;
+      .item-sesion {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        margin-bottom: 8px;
+      }
+    `,
+  ];
 
   /** Referencia al ViewModel raíz. */
   declare appVm: AppViewModel | null;

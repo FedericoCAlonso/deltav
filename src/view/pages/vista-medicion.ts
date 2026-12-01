@@ -16,6 +16,7 @@ import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoMedicionVm, PasoMedicion } from '../../viewmodel/medicion-vm.js';
 import '../components/control-arco.js';
 import '../components/tarjeta-zona.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Vista declarativa del flujo guiado de medición de pares desenergizados, despeje individual,
@@ -41,205 +42,208 @@ export class IebaVistaMedicion extends LitElement {
   };
 
   /** Estilos Material 3 pensados para uso con una sola mano en obra. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .contenedor {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-bottom: 24px;
-    }
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-bottom: 24px;
+      }
 
-    .barra-pasos {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
+      .barra-pasos {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
 
-    .paso-btn {
-      flex: 1 0 auto;
-      min-height: var(--ieba-touch-min);
-      padding: 6px 10px;
-      border-radius: var(--md-sys-shape-full);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-size: 0.84rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
+      .paso-btn {
+        flex: 1 0 auto;
+        min-height: var(--ieba-touch-min);
+        padding: 6px 10px;
+        border-radius: var(--md-sys-shape-full);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
 
-    .paso-btn.activo {
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-    }
+      .paso-btn.activo {
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+      }
 
-    .tarjeta {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container-low);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+      .tarjeta {
+        padding: 14px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
 
-    .alerta-seguridad {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-      border: 2px solid var(--md-sys-color-warn);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+      .alerta-seguridad {
+        padding: 14px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-warn-container);
+        color: var(--md-sys-color-on-warn-container);
+        border: 2px solid var(--md-sys-color-warn);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
 
-    .alerta-seguridad.confirmada {
-      background: var(--md-sys-color-ok-container);
-      color: var(--md-sys-color-on-ok-container);
-      border-color: var(--md-sys-color-ok);
-    }
+      .alerta-seguridad.confirmada {
+        background: var(--md-sys-color-ok-container);
+        color: var(--md-sys-color-on-ok-container);
+        border-color: var(--md-sys-color-ok);
+      }
 
-    h2,
-    h3 {
-      margin: 0;
-      font-size: 1.02rem;
-    }
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1.02rem;
+      }
 
-    p {
-      margin: 0;
-      font-size: 0.92rem;
-      line-height: 1.4;
-    }
+      p {
+        margin: 0;
+        font-size: 0.92rem;
+        line-height: 1.4;
+      }
 
-    .fila {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-      flex-wrap: wrap;
-      align-items: center;
-    }
+      .fila {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+        align-items: center;
+      }
 
-    .fila.zurda {
-      flex-direction: row-reverse;
-    }
+      .fila.zurda {
+        flex-direction: row-reverse;
+      }
 
-    button {
-      font-family: var(--md-sys-typescale-font);
-      min-height: var(--ieba-touch-min);
-      padding: 8px 14px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 700;
-      font-size: 0.92rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        font-family: var(--md-sys-typescale-font);
+        min-height: var(--ieba-touch-min);
+        padding: 8px 14px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 700;
+        font-size: 0.92rem;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    .btn-primario {
-      flex: 2;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-      font-size: 1rem;
-    }
+      .btn-primario {
+        flex: 2;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+        font-size: 1rem;
+      }
 
-    .btn-secundario {
-      flex: 1;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-    }
+      .btn-secundario {
+        flex: 1;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
 
-    select,
-    input[type='text'] {
-      width: 100%;
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-size: 0.95rem;
-    }
+      select,
+      input[type='text'] {
+        width: 100%;
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.95rem;
+      }
 
-    .lecturas-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--ieba-touch-gap);
-    }
+      .lecturas-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--ieba-touch-gap);
+      }
 
-    .chip-lectura {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: var(--ieba-touch-min);
-      padding: 4px 12px;
-      border-radius: var(--md-sys-shape-full);
-      background: var(--md-sys-color-surface-container-highest);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      font-family: var(--md-sys-typescale-mono);
-      font-weight: 700;
-    }
+      .chip-lectura {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: var(--ieba-touch-min);
+        padding: 4px 12px;
+        border-radius: var(--md-sys-shape-full);
+        background: var(--md-sys-color-surface-container-highest);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        font-family: var(--md-sys-typescale-mono);
+        font-weight: 700;
+      }
 
-    .resumen-mono {
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1.15rem;
-      font-weight: 800;
-    }
+      .resumen-mono {
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1.15rem;
+        font-weight: 800;
+      }
 
-    .grilla-despeje {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-    }
+      .grilla-despeje {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+      }
 
-    .caja-cond {
-      padding: 12px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-surface);
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }
+      .caja-cond {
+        padding: 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface);
+        border: 1px solid var(--md-sys-color-outline-variant);
+      }
 
-    .zona-navegacion-inferior {
-      padding: 12px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      touch-action: pan-y;
-    }
+      .zona-navegacion-inferior {
+        padding: 12px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        touch-action: pan-y;
+      }
 
-    .pista-gesto {
-      font-size: 0.78rem;
-      color: var(--md-sys-color-on-surface-variant);
-      text-align: center;
-    }
+      .pista-gesto {
+        font-size: 0.78rem;
+        color: var(--md-sys-color-on-surface-variant);
+        text-align: center;
+      }
 
-    .aviso {
-      padding: 10px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-      font-size: 0.86rem;
-      font-weight: 600;
-    }
+      .aviso {
+        padding: 10px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-warn-container);
+        color: var(--md-sys-color-on-warn-container);
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
 
-    .salto {
-      color: var(--md-sys-color-error);
-      font-weight: 800;
-    }
-  `;
+      .salto {
+        color: var(--md-sys-color-error);
+        font-weight: 800;
+      }
+    `,
+  ];
 
   /** Referencia al ViewModel raíz. */
   declare appVm: AppViewModel | null;

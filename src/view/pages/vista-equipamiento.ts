@@ -6,6 +6,7 @@ import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoEquipamientoVm } from '../../viewmodel/equipamiento-vm.js';
 import '../components/hoja-inferior.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Vista declarativa de Equipamiento: administra perfiles de instrumento (2/4 hilos, exactitud,
@@ -27,143 +28,146 @@ export class IebaVistaEquipamiento extends LitElement {
   };
 
   /** Estilos M3 legibles en obra y compatibles con CSP estricta. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .contenedor {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding-bottom: 24px;
-    }
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-bottom: 24px;
+      }
 
-    .tarjeta {
-      padding: 14px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container-low);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+      .tarjeta {
+        padding: 14px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
 
-    .tarjeta.activo {
-      border: 2px solid var(--md-sys-color-primary);
-    }
+      .tarjeta.activo {
+        border: 2px solid var(--md-sys-color-primary);
+      }
 
-    .alerta {
-      padding: 10px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-warn-container);
-      color: var(--md-sys-color-on-warn-container);
-      border: 1px solid var(--md-sys-color-warn);
-      font-size: 0.88rem;
-      font-weight: 700;
-    }
+      .alerta {
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-warn-container);
+        color: var(--md-sys-color-on-warn-container);
+        border: 1px solid var(--md-sys-color-warn);
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
 
-    .ok {
-      padding: 8px 10px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-ok-container);
-      color: var(--md-sys-color-on-ok-container);
-      font-size: 0.86rem;
-      font-weight: 600;
-    }
+      .ok {
+        padding: 8px 10px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-ok-container);
+        color: var(--md-sys-color-on-ok-container);
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
 
-    h2,
-    h3 {
-      margin: 0;
-      font-size: 1.02rem;
-    }
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1.02rem;
+      }
 
-    p {
-      margin: 0;
-      font-size: 0.9rem;
-    }
+      p {
+        margin: 0;
+        font-size: 0.9rem;
+      }
 
-    .grilla {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: var(--ieba-touch-gap);
-    }
+      .grilla {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: var(--ieba-touch-gap);
+      }
 
-    .fila {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-      flex-wrap: wrap;
-      align-items: center;
-    }
+      .fila {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+        align-items: center;
+      }
 
-    .fila.zurda {
-      flex-direction: row-reverse;
-    }
+      .fila.zurda {
+        flex-direction: row-reverse;
+      }
 
-    button {
-      font-family: var(--md-sys-typescale-font);
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        font-family: var(--md-sys-typescale-font);
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    .btn-primario {
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-      flex: 2;
-    }
+      .btn-primario {
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+        flex: 2;
+      }
 
-    .btn-campo {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      text-align: left;
-      min-height: var(--ieba-touch-primary);
-    }
+      .btn-campo {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        min-height: var(--ieba-touch-primary);
+      }
 
-    .btn-campo small {
-      font-size: 0.76rem;
-      color: var(--md-sys-color-on-surface-variant);
-    }
+      .btn-campo small {
+        font-size: 0.76rem;
+        color: var(--md-sys-color-on-surface-variant);
+      }
 
-    .btn-campo span {
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1rem;
-    }
+      .btn-campo span {
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1rem;
+      }
 
-    input[type='text'],
-    select {
-      width: 100%;
-      min-height: var(--ieba-touch-min);
-      padding: 8px 12px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-size: 0.95rem;
-    }
+      input[type='text'],
+      select {
+        width: 100%;
+        min-height: var(--ieba-touch-min);
+        padding: 8px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.95rem;
+      }
 
-    .mono {
-      font-family: var(--md-sys-typescale-mono);
-      font-weight: 700;
-    }
+      .mono {
+        font-family: var(--md-sys-typescale-mono);
+        font-weight: 700;
+      }
 
-    .hist-item {
-      padding: 10px;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      margin-bottom: 8px;
-      font-size: 0.88rem;
-    }
-  `;
+      .hist-item {
+        padding: 10px;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        margin-bottom: 8px;
+        font-size: 0.88rem;
+      }
+    `,
+  ];
 
   /** Referencia al ViewModel raíz. */
   declare appVm: AppViewModel | null;

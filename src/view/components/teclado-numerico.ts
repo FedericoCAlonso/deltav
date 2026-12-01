@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
 import { parsearNumeroAr } from '../../model/core/formato.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Teclado numérico propio, grande y anclado en el tercio inferior para operar con una sola mano
@@ -20,128 +21,131 @@ export class IebaTecladoNumerico extends LitElement {
   };
 
   /** Estilos Material 3 optimizados para pulgar y alto contraste. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .fondo {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.45);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 1200;
-    }
+      .fondo {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        z-index: 1200;
+      }
 
-    .panel {
-      width: 100%;
-      max-width: 480px;
-      background: var(--md-sys-color-surface-container-low);
-      color: var(--md-sys-color-on-surface);
-      border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
-      border-top: 2px solid var(--md-sys-color-outline-variant);
-      padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+      .panel {
+        width: 100%;
+        max-width: 480px;
+        background: var(--md-sys-color-surface-container-low);
+        color: var(--md-sys-color-on-surface);
+        border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
+        border-top: 2px solid var(--md-sys-color-outline-variant);
+        padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
 
-    .cabecera {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
+      .cabecera {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
 
-    .titulo {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-    }
+      .titulo {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+      }
 
-    .visor {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      padding: 12px 16px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-surface-container-highest);
-      border: 2px solid var(--md-sys-color-outline);
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1.75rem;
-      font-weight: 700;
-    }
+      .visor {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 12px 16px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container-highest);
+        border: 2px solid var(--md-sys-color-outline);
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1.75rem;
+        font-weight: 700;
+      }
 
-    .unidad {
-      font-size: 1rem;
-      color: var(--md-sys-color-on-surface-variant);
-      margin-left: 8px;
-    }
+      .unidad {
+        font-size: 1rem;
+        color: var(--md-sys-color-on-surface-variant);
+        margin-left: 8px;
+      }
 
-    .error {
-      margin: 0;
-      color: var(--md-sys-color-error);
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
+      .error {
+        margin: 0;
+        color: var(--md-sys-color-error);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
 
-    .grilla {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--ieba-touch-gap);
-    }
+      .grilla {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--ieba-touch-gap);
+      }
 
-    button {
-      font-family: var(--md-sys-typescale-font);
-      font-size: 1.25rem;
-      font-weight: 700;
-      border-radius: var(--md-sys-shape-medium);
-      border: 1px solid var(--md-sys-color-outline-variant);
-      min-height: 52px;
-      min-width: var(--ieba-touch-min);
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        font-family: var(--md-sys-typescale-font);
+        font-size: 1.25rem;
+        font-weight: 700;
+        border-radius: var(--md-sys-shape-medium);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        min-height: 52px;
+        min-width: var(--ieba-touch-min);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    .tecla {
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-    }
+      .tecla {
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+      }
 
-    .tecla-sec {
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-      font-size: 1rem;
-    }
+      .tecla-sec {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        font-size: 1rem;
+      }
 
-    .acciones {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-    }
+      .acciones {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+      }
 
-    .acciones.zurda {
-      flex-direction: row-reverse;
-    }
+      .acciones.zurda {
+        flex-direction: row-reverse;
+      }
 
-    .btn-cancelar {
-      flex: 1;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-surface-container-high);
-      color: var(--md-sys-color-on-surface);
-      font-size: 1rem;
-    }
+      .btn-cancelar {
+        flex: 1;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-surface-container-high);
+        color: var(--md-sys-color-on-surface);
+        font-size: 1rem;
+      }
 
-    .btn-confirmar {
-      flex: 2;
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-      font-size: 1.05rem;
-    }
-  `;
+      .btn-confirmar {
+        flex: 2;
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+        font-size: 1.05rem;
+      }
+    `,
+  ];
 
   /** Controla visibilidad del teclado. */
   declare abierto: boolean;

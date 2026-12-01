@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
 import { formatearNumeroAr } from '../../model/core/formato.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Componente experimental «control en arco»: deslizador radial que sigue el barrido natural
@@ -23,131 +24,134 @@ export class IebaControlArco extends LitElement {
   };
 
   /** Estilos Material 3 sin estilos inline (compatible con CSP estricta). */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .contenedor {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      border-radius: var(--md-sys-shape-large);
-      background: var(--md-sys-color-surface-container-low);
-      border: 1px solid var(--md-sys-color-outline-variant);
-    }
+      .contenedor {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        border-radius: var(--md-sys-shape-large);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+      }
 
-    .encabezado {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+      .encabezado {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
 
-    .valor-grande {
-      font-family: var(--md-sys-typescale-mono);
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--md-sys-color-primary);
-    }
+      .valor-grande {
+        font-family: var(--md-sys-typescale-mono);
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--md-sys-color-primary);
+      }
 
-    .insignia {
-      padding: 4px 10px;
-      border-radius: var(--md-sys-shape-full);
-      font-size: 0.78rem;
-      font-weight: 700;
-      background: var(--md-sys-color-tertiary-container);
-      color: var(--md-sys-color-on-tertiary-container);
-    }
+      .insignia {
+        padding: 4px 10px;
+        border-radius: var(--md-sys-shape-full);
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: var(--md-sys-color-tertiary-container);
+        color: var(--md-sys-color-on-tertiary-container);
+      }
 
-    .insignia.fino {
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }
+      .insignia.fino {
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
 
-    .area-arco {
-      display: flex;
-      justify-content: flex-end;
-      touch-action: none;
-      user-select: none;
-      cursor: pointer;
-    }
+      .area-arco {
+        display: flex;
+        justify-content: flex-end;
+        touch-action: none;
+        user-select: none;
+        cursor: pointer;
+      }
 
-    .area-arco.zurda {
-      justify-content: flex-start;
-    }
+      .area-arco.zurda {
+        justify-content: flex-start;
+      }
 
-    svg {
-      width: 220px;
-      height: 220px;
-      overflow: visible;
-    }
+      svg {
+        width: 220px;
+        height: 220px;
+        overflow: visible;
+      }
 
-    .pista {
-      fill: none;
-      stroke: var(--md-sys-color-surface-container-highest);
-      stroke-width: 24;
-      stroke-linecap: round;
-    }
+      .pista {
+        fill: none;
+        stroke: var(--md-sys-color-surface-container-highest);
+        stroke-width: 24;
+        stroke-linecap: round;
+      }
 
-    .pista-fino {
-      fill: none;
-      stroke: var(--md-sys-color-outline-variant);
-      stroke-width: 2;
-      stroke-dasharray: 5 5;
-    }
+      .pista-fino {
+        fill: none;
+        stroke: var(--md-sys-color-outline-variant);
+        stroke-width: 2;
+        stroke-dasharray: 5 5;
+      }
 
-    .progreso {
-      fill: none;
-      stroke: var(--md-sys-color-primary);
-      stroke-width: 24;
-      stroke-linecap: round;
-    }
+      .progreso {
+        fill: none;
+        stroke: var(--md-sys-color-primary);
+        stroke-width: 24;
+        stroke-linecap: round;
+      }
 
-    .pulgar {
-      fill: var(--md-sys-color-on-primary);
-      stroke: var(--md-sys-color-primary);
-      stroke-width: 6;
-    }
+      .pulgar {
+        fill: var(--md-sys-color-on-primary);
+        stroke: var(--md-sys-color-primary);
+        stroke-width: 6;
+      }
 
-    .pie {
-      display: flex;
-      gap: var(--ieba-touch-gap);
-      flex-wrap: wrap;
-    }
+      .pie {
+        display: flex;
+        gap: var(--ieba-touch-gap);
+        flex-wrap: wrap;
+      }
 
-    .pie.zurda {
-      flex-direction: row-reverse;
-    }
+      .pie.zurda {
+        flex-direction: row-reverse;
+      }
 
-    button {
-      min-height: var(--ieba-touch-min);
-      padding: 0 14px;
-      border-radius: var(--md-sys-shape-full);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 600;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
+      button {
+        min-height: var(--ieba-touch-min);
+        padding: 0 14px;
+        border-radius: var(--md-sys-shape-full);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
 
-    .btn-primario {
-      min-height: var(--ieba-touch-primary);
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-color: var(--md-sys-color-primary);
-      flex: 1;
-    }
+      .btn-primario {
+        min-height: var(--ieba-touch-primary);
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-color: var(--md-sys-color-primary);
+        flex: 1;
+      }
 
-    .ayuda {
-      margin: 0;
-      font-size: 0.82rem;
-      color: var(--md-sys-color-on-surface-variant);
-    }
-  `;
+      .ayuda {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+    `,
+  ];
 
   /** Nombre accesible de la magnitud controlada. */
   declare etiqueta: string;

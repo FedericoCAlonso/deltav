@@ -1,4 +1,5 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
+import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
  * Hoja inferior Material 3 (Bottom Sheet) accesible para mostrar detalles,
@@ -12,74 +13,77 @@ export class IebaHojaInferior extends LitElement {
   };
 
   /** Estilos de hoja inferior anclada al borde inferior con desplazamiento interno seguro. */
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+      }
 
-    .fondo {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.48);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 1100;
-    }
+      .fondo {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.48);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        z-index: 1100;
+      }
 
-    .hoja {
-      width: 100%;
-      max-width: 640px;
-      max-height: 84dvh;
-      display: flex;
-      flex-direction: column;
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-      border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
-      border-top: 2px solid var(--md-sys-color-outline-variant);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
+      .hoja {
+        width: 100%;
+        max-width: 640px;
+        max-height: 84dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        border-radius: var(--md-sys-shape-extra-large) var(--md-sys-shape-extra-large) 0 0;
+        border-top: 2px solid var(--md-sys-color-outline-variant);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
 
-    .barra-agarre {
-      width: 40px;
-      height: 4px;
-      border-radius: 2px;
-      background: var(--md-sys-color-outline);
-      margin: 10px auto 4px;
-    }
+      .barra-agarre {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--md-sys-color-outline);
+        margin: 10px auto 4px;
+      }
 
-    .cabecera {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 16px 12px;
-      border-bottom: 1px solid var(--md-sys-color-outline-variant);
-    }
+      .cabecera {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 16px 12px;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      }
 
-    h2 {
-      margin: 0;
-      font-size: 1.1rem;
-      font-weight: 700;
-    }
+      h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+      }
 
-    .btn-cerrar {
-      min-height: var(--ieba-touch-min);
-      min-width: var(--ieba-touch-min);
-      padding: 0 14px;
-      border-radius: var(--md-sys-shape-full);
-      border: 1px solid var(--md-sys-color-outline);
-      background: var(--md-sys-color-surface-container-high);
-      color: var(--md-sys-color-on-surface);
-      font-weight: 700;
-      cursor: pointer;
-    }
+      .btn-cerrar {
+        min-height: var(--ieba-touch-min);
+        min-width: var(--ieba-touch-min);
+        padding: 0 14px;
+        border-radius: var(--md-sys-shape-full);
+        border: 1px solid var(--md-sys-color-outline);
+        background: var(--md-sys-color-surface-container-high);
+        color: var(--md-sys-color-on-surface);
+        font-weight: 700;
+        cursor: pointer;
+      }
 
-    .contenido {
-      padding: 16px;
-      overflow-y: auto;
-    }
-  `;
+      .contenido {
+        padding: 16px;
+        overflow-y: auto;
+      }
+    `,
+  ];
 
   /** Controla si la hoja está visible. */
   declare abierta: boolean;

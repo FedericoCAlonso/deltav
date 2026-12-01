@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyDeclarations, type TemplateResult } from 'lit';
 import type { EntradaTransparencia } from '../model/core/tipos.js';
 import type { AppViewModel, DestinoNavegacion, EstadoAppVm } from '../viewmodel/app-vm.js';
+import { RESET_SHADOW_CSS } from './styles/shadow-reset.js';
 import './components/hoja-inferior.js';
 import './components/panel-transparencia.js';
 import './components/teclado-numerico.js';
@@ -37,216 +38,219 @@ export class IebaAppShell extends LitElement {
   };
 
   /** Estilos adaptativos Material 3 con clases de tamaño de ventana y alto contraste. */
-  static override styles = css`
-    :host {
-      display: block;
-      min-height: 100dvh;
-      background: var(--md-sys-color-surface);
-      color: var(--md-sys-color-on-surface);
-    }
-
-    .marco {
-      display: flex;
-      flex-direction: column;
-      min-height: 100dvh;
-    }
-
-    .barra-superior {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 16px;
-      background: var(--md-sys-color-surface-container);
-      border-bottom: 1px solid var(--md-sys-color-outline-variant);
-    }
-
-    .barra-superior h1 {
-      margin: 0;
-      font-size: 1.08rem;
-      font-weight: 800;
-    }
-
-    .insignia-offline {
-      padding: 4px 10px;
-      border-radius: var(--md-sys-shape-full);
-      background: var(--md-sys-color-secondary-container);
-      color: var(--md-sys-color-on-secondary-container);
-      font-size: 0.76rem;
-      font-weight: 700;
-    }
-
-    .cuerpo {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
-    main {
-      flex: 1;
-      width: 100%;
-      max-width: 920px;
-      margin: 0 auto;
-      padding: 14px 14px calc(var(--ieba-nav-height) + 18px);
-    }
-
-    /* Navegación inferior para clase de ventana compacta (< 600 px) */
-    nav.navegacion {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: var(--ieba-nav-height);
-      padding: 6px 8px env(safe-area-inset-bottom, 6px);
-      background: var(--md-sys-color-surface-container);
-      border-top: 1px solid var(--md-sys-color-outline-variant);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      z-index: 50;
-    }
-
-    nav.navegacion.zurda {
-      direction: rtl;
-    }
-
-    nav.navegacion button {
-      direction: ltr;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      min-height: var(--ieba-touch-min);
-      border: none;
-      border-radius: var(--md-sys-shape-full);
-      background: transparent;
-      color: var(--md-sys-color-on-surface-variant);
-      font-family: var(--md-sys-typescale-font);
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    nav.navegacion button.activo {
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }
-
-    .icono-nav {
-      font-size: 1.15rem;
-      line-height: 1;
-    }
-
-    /* Clase de tamaño de ventana Medio y Expandido (>= 600 px): Riel de navegación lateral */
-    @media (min-width: 600px) {
-      .cuerpo {
-        flex-direction: row;
+  static override styles = [
+    RESET_SHADOW_CSS,
+    css`
+      :host {
+        display: block;
+        min-height: 100dvh;
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
       }
 
-      .cuerpo.zurda {
-        flex-direction: row-reverse;
-      }
-
-      nav.navegacion {
-        position: sticky;
-        top: 52px;
-        bottom: auto;
-        left: auto;
-        right: auto;
-        width: var(--ieba-rail-width);
-        height: calc(100dvh - 52px);
-        border-top: none;
-        border-right: 1px solid var(--md-sys-color-outline-variant);
+      .marco {
         display: flex;
         flex-direction: column;
-        justify-content: flex-start;
-        padding: 12px 6px;
-        gap: 10px;
+        min-height: 100dvh;
       }
 
-      .cuerpo.zurda nav.navegacion {
-        border-right: none;
-        border-left: 1px solid var(--md-sys-color-outline-variant);
+      .barra-superior {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 16px;
+        background: var(--md-sys-color-surface-container);
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      }
+
+      .barra-superior h1 {
+        margin: 0;
+        font-size: 1.08rem;
+        font-weight: 800;
+      }
+
+      .insignia-offline {
+        padding: 4px 10px;
+        border-radius: var(--md-sys-shape-full);
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        font-size: 0.76rem;
+        font-weight: 700;
+      }
+
+      .cuerpo {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
       }
 
       main {
-        padding: 18px 24px 32px;
+        flex: 1;
+        width: 100%;
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 14px 14px calc(var(--ieba-nav-height) + 18px);
       }
-    }
 
-    .snackbar {
-      position: fixed;
-      left: 16px;
-      right: 16px;
-      bottom: calc(var(--ieba-nav-height) + 12px);
-      max-width: 560px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 14px;
-      border-radius: var(--md-sys-shape-medium);
-      background: var(--md-sys-color-inverse-surface);
-      color: var(--md-sys-color-inverse-on-surface);
-      z-index: 1050;
-    }
+      /* Navegación inferior para clase de ventana compacta (< 600 px) */
+      nav.navegacion {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: var(--ieba-nav-height);
+        padding: 6px 8px env(safe-area-inset-bottom, 6px);
+        background: var(--md-sys-color-surface-container);
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        z-index: 50;
+      }
 
-    @media (min-width: 600px) {
+      nav.navegacion.zurda {
+        direction: rtl;
+      }
+
+      nav.navegacion button {
+        direction: ltr;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-height: var(--ieba-touch-min);
+        border: none;
+        border-radius: var(--md-sys-shape-full);
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant);
+        font-family: var(--md-sys-typescale-font);
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      nav.navegacion button.activo {
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
+
+      .icono-nav {
+        font-size: 1.15rem;
+        line-height: 1;
+      }
+
+      /* Clase de tamaño de ventana Medio y Expandido (>= 600 px): Riel de navegación lateral */
+      @media (min-width: 600px) {
+        .cuerpo {
+          flex-direction: row;
+        }
+
+        .cuerpo.zurda {
+          flex-direction: row-reverse;
+        }
+
+        nav.navegacion {
+          position: sticky;
+          top: 52px;
+          bottom: auto;
+          left: auto;
+          right: auto;
+          width: var(--ieba-rail-width);
+          height: calc(100dvh - 52px);
+          border-top: none;
+          border-right: 1px solid var(--md-sys-color-outline-variant);
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-start;
+          padding: 12px 6px;
+          gap: 10px;
+        }
+
+        .cuerpo.zurda nav.navegacion {
+          border-right: none;
+          border-left: 1px solid var(--md-sys-color-outline-variant);
+        }
+
+        main {
+          padding: 18px 24px 32px;
+        }
+      }
+
       .snackbar {
-        bottom: 20px;
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        bottom: calc(var(--ieba-nav-height) + 12px);
+        max-width: 560px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-inverse-surface);
+        color: var(--md-sys-color-inverse-on-surface);
+        z-index: 1050;
       }
-    }
 
-    .snackbar-acciones {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
+      @media (min-width: 600px) {
+        .snackbar {
+          bottom: 20px;
+        }
+      }
 
-    .btn-snack {
-      min-height: var(--ieba-touch-min);
-      padding: 0 14px;
-      border: none;
-      border-radius: var(--md-sys-shape-full);
-      background: var(--md-sys-color-inverse-primary);
-      color: var(--md-sys-color-on-primary-container);
-      font-weight: 800;
-      cursor: pointer;
-    }
+      .snackbar-acciones {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
 
-    .btn-snack-cerrar {
-      min-height: var(--ieba-touch-min);
-      min-width: var(--ieba-touch-min);
-      border: none;
-      border-radius: var(--md-sys-shape-full);
-      background: transparent;
-      color: var(--md-sys-color-inverse-on-surface);
-      font-size: 1.1rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
+      .btn-snack {
+        min-height: var(--ieba-touch-min);
+        padding: 0 14px;
+        border: none;
+        border-radius: var(--md-sys-shape-full);
+        background: var(--md-sys-color-inverse-primary);
+        color: var(--md-sys-color-on-primary-container);
+        font-weight: 800;
+        cursor: pointer;
+      }
 
-    .enlace-salto {
-      position: absolute;
-      left: -9999px;
-    }
+      .btn-snack-cerrar {
+        min-height: var(--ieba-touch-min);
+        min-width: var(--ieba-touch-min);
+        border: none;
+        border-radius: var(--md-sys-shape-full);
+        background: transparent;
+        color: var(--md-sys-color-inverse-on-surface);
+        font-size: 1.1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
 
-    .enlace-salto:focus {
-      left: 8px;
-      top: 8px;
-      z-index: 2000;
-      padding: 10px 14px;
-      background: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
-      border-radius: var(--md-sys-shape-small);
-    }
-  `;
+      .enlace-salto {
+        position: absolute;
+        left: -9999px;
+      }
+
+      .enlace-salto:focus {
+        left: 8px;
+        top: 8px;
+        z-index: 2000;
+        padding: 10px 14px;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        border-radius: var(--md-sys-shape-small);
+      }
+    `,
+  ];
 
   /** Referencia al ViewModel raíz inyectada desde `main.ts` o pruebas. */
   declare appVm: AppViewModel | null;
