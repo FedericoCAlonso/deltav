@@ -66,7 +66,7 @@ test.describe('PWA offline, seguridad CSP y adaptación Material 3', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Calculadora eléctrica IEBA' })).toBeVisible();
-    await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
+    await page.getByRole('button', { name: 'Fuga / ID' }).click();
     await expect(page.getByRole('button', { name: /Megóhmetro/ })).toBeVisible();
     await context.setOffline(false);
 

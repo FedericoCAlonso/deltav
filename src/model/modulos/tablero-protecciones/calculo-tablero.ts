@@ -66,6 +66,10 @@ export interface EntradaCoordinacionItm {
   readonly factorTemperaturaKt: number;
   /** Factor de corrección por agrupamiento de circuitos `k_a` (por defecto 1,0). */
   readonly factorAgrupamientoKa: number;
+  /** Factor de corrección por resistividad térmica del terreno `k_s` (solo enterrados D1/D2; defecto 1,0). */
+  readonly factorSueloKs?: number;
+  /** Etiqueta descriptiva del método constructivo aplicado (ej. «B1 — Unipolares en caño»). */
+  readonly metodoInstalacionEtiqueta?: string;
   /** Calibre nominal del interruptor termomagnético `I_n` (A). */
   readonly calibreItmInA: number;
   /** Curva magnética del ITM (`B`, `C` o `D`). */
@@ -131,7 +135,8 @@ export function evaluarCoordinacionCableItm(
   const iz0 = Math.max(0.1, entrada.ampacidadBaseIz0A);
   const kt = Math.max(0.1, entrada.factorTemperaturaKt);
   const ka = Math.max(0.1, entrada.factorAgrupamientoKa);
-  const izTotal = n * iz0 * kt * ka;
+  const ks = Math.max(0.1, entrada.factorSueloKs ?? 1.0);
+  const izTotal = n * iz0 * kt * ka * ks;
   const ib = Math.max(0, entrada.corrienteProyectoIbA);
   const inA = Math.max(1, entrada.calibreItmInA);
   const u0 = Math.max(1, entrada.tensionFaseV);
@@ -252,11 +257,13 @@ export function evaluarCoordinacionCableItm(
   const transparencia: EntradaTransparencia = {
     titulo: 'Coordinación cable–ITM y cortocircuito (IEC 60364-4-43 / 60898-1 / 60909)',
     formula:
-      'I_z = n·I_z0·k_t·k_a;  I_b ≤ I_n ≤ I_z;  Z_s,máx = 0,95·U₀/(mult·I_n);  t_máx = (k·S/I_k)²',
+      ks !== 1
+        ? 'I_z = n·I_z0·k_t·k_a·k_s;  I_b ≤ I_n ≤ I_z;  Z_s,máx = 0,95·U₀/(mult·I_n);  t_máx = (k·S/I_k)²'
+        : 'I_z = n·I_z0·k_t·k_a;  I_b ≤ I_n ≤ I_z;  Z_s,máx = 0,95·U₀/(mult·I_n);  t_máx = (k·S/I_k)²',
     valoresUsados: [
       {
         nombre: 'Cable / I_z corregida',
-        valor: `${n} × ${formatearNumeroAr(entrada.seccionMm2, 1)} mm² ${entrada.material} · I_z0=${formatearNumeroAr(iz0, 1)} A · k_t=${formatearNumeroAr(kt, 2)} · k_a=${formatearNumeroAr(ka, 2)} → I_z=${formatearNumeroAr(izTotal, 1)} A`,
+        valor: `${n} × ${formatearNumeroAr(entrada.seccionMm2, 1)} mm² ${entrada.material}${entrada.metodoInstalacionEtiqueta ? ` (${entrada.metodoInstalacionEtiqueta})` : ''} · I_z0=${formatearNumeroAr(iz0, 1)} A · k_t=${formatearNumeroAr(kt, 2)} · k_a=${formatearNumeroAr(ka, 2)}${ks !== 1 ? ` · k_s=${formatearNumeroAr(ks, 2)}` : ''} → I_z=${formatearNumeroAr(izTotal, 1)} A`,
       },
       {
         nombre: 'ITM / Disparo magnético',

@@ -364,6 +364,7 @@ export class AppViewModel {
       aislamiento: est.aislamiento,
       seccionMm2: est.seccionMm2,
       conductoresPorFase: est.conductoresPorFase,
+      conductoresCargados: est.sistema === 'trifasico' ? 3 : 2,
       corrienteA: est.resultado.corrienteEfectivaA,
       sector: est.sector,
     });

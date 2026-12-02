@@ -2,6 +2,12 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AlmacenamientoIndexedDb } from '../../src/infrastructure/db/repositorios-idb.js';
 import {
+  calcularFactorAgrupamientoKa,
+  calcularFactorSueloKs,
+  calcularFactorTemperaturaKt,
+  obtenerAmpacidadBaseIec60364,
+} from '../../src/model/modulos/tablero-protecciones/ampacidad-iec60364.js';
+import {
   evaluarBalanceTrifasicoYNeutro,
   evaluarCoordinacionCableItm,
   evaluarTermografiaBornera,
@@ -154,7 +160,59 @@ describe('Etapa 4 — Tablero e I_z: Coordinación ITM/Corto, Balance/kVAr, Tér
     expect(estTab.corrienteProyectoIbA).toBe(28);
     expect(estTab.aislamiento).toBe('xlpe_90');
     expect(estTab.sector).toBe('Aire comedor');
+    // Al recibir 6 mm² XLPE desde Caída ΔV recalcula automáticamente I_z0 y k_t
+    expect(estTab.ampacidadBaseIz0A).toBeGreaterThan(45);
+    expect(estTab.factorTemperaturaKt).toBeCloseTo(0.91, 2);
 
     await db.cerrar();
+  });
+
+  it('calcula ampacidad I_z0 según método constructivo, aislación, material y factores k_t/k_a/k_s (IEC 60364-5-52)', () => {
+    // 2,5 mm² Cu PVC 70 °C en caño B1 (2 cargados): 24 A base IEC (30 °C) × k_t(40 °C) = 0,87 ≈ 20,9 A (~21 A AEA)
+    const b1Pvc = obtenerAmpacidadBaseIec60364({
+      metodo: 'B1',
+      material: 'cobre',
+      aislamiento: 'pvc_70',
+      conductoresCargados: 2,
+      seccionMm2: 2.5,
+    });
+    const kt40Pvc = calcularFactorTemperaturaKt({
+      aislamiento: 'pvc_70',
+      tempAmbienteC: 40,
+      esEnterrado: false,
+    });
+    expect(b1Pvc.ampacidadBaseIz0A).toBe(24);
+    expect(kt40Pvc).toBeCloseTo(0.87, 2);
+    expect(b1Pvc.ampacidadBaseIz0A * kt40Pvc).toBeCloseTo(20.88, 1);
+
+    // Pared aislante A1 reduce respecto a B1; XLPE 90 °C aumenta respecto a PVC 70 °C; Al < Cu
+    const a1Pvc = obtenerAmpacidadBaseIec60364({
+      metodo: 'A1',
+      material: 'cobre',
+      aislamiento: 'pvc_70',
+      conductoresCargados: 2,
+      seccionMm2: 2.5,
+    });
+    const b1Xlpe = obtenerAmpacidadBaseIec60364({
+      metodo: 'B1',
+      material: 'cobre',
+      aislamiento: 'xlpe_90',
+      conductoresCargados: 2,
+      seccionMm2: 2.5,
+    });
+    const b1Al = obtenerAmpacidadBaseIec60364({
+      metodo: 'B1',
+      material: 'aluminio',
+      aislamiento: 'pvc_70',
+      conductoresCargados: 3,
+      seccionMm2: 16,
+    });
+    expect(a1Pvc.ampacidadBaseIz0A).toBeLessThan(b1Pvc.ampacidadBaseIz0A);
+    expect(b1Xlpe.ampacidadBaseIz0A).toBeGreaterThan(b1Pvc.ampacidadBaseIz0A);
+    expect(b1Al.ampacidadBaseIz0A).toBeCloseTo(53, 0);
+
+    expect(calcularFactorAgrupamientoKa(3)).toBeCloseTo(0.7, 2);
+    expect(calcularFactorSueloKs(1.0, true)).toBeCloseTo(1.18, 2);
+    expect(calcularFactorSueloKs(1.0, false)).toBe(1.0);
   });
 });

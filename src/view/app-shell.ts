@@ -460,7 +460,7 @@ export class IebaAppShell extends LitElement {
     }[] = [
       { id: 'caida', etiqueta: 'Caída ΔV', icono: iconoCircuito },
       { id: 'lazo', etiqueta: 'Lazo Ω', icono: iconoMedicion },
-      { id: 'fuga', etiqueta: 'Fuga / MΩ', icono: iconoFuga },
+      { id: 'fuga', etiqueta: 'Fuga / ID', icono: iconoFuga },
       { id: 'tablero', etiqueta: 'Tablero', icono: iconoTablero },
       { id: 'informe', etiqueta: 'Informe', icono: iconoInforme },
     ];

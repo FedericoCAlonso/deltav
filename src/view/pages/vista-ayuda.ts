@@ -75,21 +75,21 @@ const GUIAS_PANTALLAS: readonly GuiaPantalla[] = [
   },
   {
     id: 'fuga',
-    titulo: '3. Fuga / MΩ (Disyuntor que salta y Aislación)',
+    titulo: '3. Fuga / ID (Pinza, Megóhmetro y Diferencial)',
     resumen:
-      'Ayuda a encontrar por qué salta un interruptor diferencial: midiendo fuga en vivo, probando aislación sin luz o ensayando el propio disyuntor.',
+      'Ayuda a encontrar por qué salta un interruptor diferencial y evalúa prueba por prueba (PASA / NO PASA) los resultados del probador de diferenciales.',
     cuandoUsarla:
-      'Cuando salta el disyuntor sin razón aparente, hay humedad en cañerías, o necesitás verificar tiempos de disparo de un diferencial.',
+      'Cuando salta el diferencial sin razón aparente, hay humedad en cañerías, o ensayás un diferencial (AC/A/F/B, General o Tipo S) para protocolo.',
     pasos: [
-      'Elegí qué instrumento tenés en la mano: Pinza de fugas (en vivo), Megóhmetro (sin luz) o Probador de diferenciales.',
-      'Cargá el valor que marca el equipo y la sensibilidad del disyuntor (lo más común en viviendas es 30 mA).',
-      'Arriba te muestra el diagnóstico y qué prueba concreta hacer a continuación para acorralar la falla.',
+      'Elegí la pestaña: Pinza (mA en vivo), Megóhmetro (MΩ sin luz) o Diferencial (ID).',
+      'En Diferencial (ID): elegí sensibilidad I_Δn (10–500 mA), clase (AC/A/F/B) y tipo (General/S), y cargá Test, 0,5×, 1× (0°/180°), 2×, 5×, rampa y U_f.',
+      'Arriba ves al instante si PASA o NO PASA prueba por prueba según IEC 61008-1 / IEC 61557-6.',
     ],
     submodos: [
       {
         nombre: 'Pinza (mA en vivo)',
         explicacion:
-          'Abrazá Fase y Neutro JUNTOS con la pinza de fugas. Si supera la mitad del disyuntor (15 mA en uno de 30 mA), puede disparar en cualquier momento.',
+          'Abrazá Fase y Neutro JUNTOS con la pinza de fugas. Si supera la mitad del diferencial (15 mA en uno de 30 mA), puede disparar en cualquier momento.',
       },
       {
         nombre: 'Megóhmetro (MΩ sin luz)',
@@ -97,9 +97,9 @@ const GUIAS_PANTALLAS: readonly GuiaPantalla[] = [
           'Con luz cortada y artefactos/LEDs desconectados, cargá las lecturas Línea–Tierra, Neutro–Tierra y Línea–Neutro. Te indica qué par tiene pérdida.',
       },
       {
-        nombre: 'Disyuntor (tiempos ms)',
+        nombre: 'Diferencial (ID)',
         explicacion:
-          'Cargá los tiempos de disparo del probador (0,5× no debe saltar; 1× a 0° y 180°; 5×; y rampa). Te ayuda a saber si el disyuntor está gastado o si hay una fuga en la casa.',
+          'Evaluación completa PASA / NO PASA: botón Test, tensión U_f ≤ U_L, no-disparo (0,5× o 0,35× en CC pulsante), tiempos a 1×, 2× y 5× (0°/180°) y ventana de rampa según clase AC/A/F/B.',
       },
     ],
   },
@@ -220,9 +220,9 @@ const GLOSARIO_OBRA: readonly { readonly termino: string; readonly significado: 
       'I_b: corriente de proyecto/carga del circuito. I_n: calibre nominal del interruptor termomagnético (ITM). I_z0: corriente admisible base de tabla AEA 90364. I_z: corriente admisible corregida del cable (I_z = I_z0 · k_t · k_a). Debe cumplirse siempre I_b ≤ I_n ≤ I_z.',
   },
   {
-    termino: 'k_t y k_a (Factores de corrección)',
+    termino: 'k_t, k_a y k_s (Factores de corrección)',
     significado:
-      'k_t corrige la ampacidad del cable cuando la temperatura ambiente difiere de la de referencia de tabla. k_a reduce la ampacidad cuando varios circuitos comparten cañería o bandeja.',
+      'k_t corrige la ampacidad por temperatura ambiente/suelo respecto a la base de tabla (IEC 30 °C aire / 20 °C suelo; AEA 40 °C aire / 25 °C suelo). k_a reduce la ampacidad por circuitos agrupados en el mismo caño o bandeja. k_s aplica a cables enterrados (D1/D2) según resistividad térmica del terreno.',
   },
   {
     termino: 'I_a, Curvas B / C / D e I²t ≤ k²S²',

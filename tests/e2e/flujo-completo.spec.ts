@@ -62,8 +62,8 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: /PAT \/ Lazo/ }).click();
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Puesta a tierra RA (TT)');
 
-    // 3. Fuga / Megóhmetro / Disyuntor: probar fondo >1000 MΩ, pérdida en Neutro-Tierra y probador ID
-    await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
+    // 3. Fuga / Megóhmetro / Diferencial (ID): probar fondo >1000 MΩ, pérdida en Neutro-Tierra y PASA/NO PASA
+    await page.getByRole('button', { name: 'Fuga / ID' }).click();
     await page.getByRole('button', { name: /Megóhmetro/ }).click();
     await page.getByRole('button', { name: '>1000 MΩ' }).click();
     await page.getByRole('button', { name: /Neutro – Tierra/ }).click();
@@ -73,14 +73,24 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     );
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
-    await page.getByRole('button', { name: 'Disyuntor', exact: true }).click();
+    await page.getByRole('button', { name: 'Diferencial (ID)', exact: true }).click();
     await expect(page.locator('ieba-vista-fuga')).toContainText('Ensayo diferencial IΔn = 30 mA');
+    await page.getByRole('button', { name: 'Tipo A', exact: true }).click();
+    await page.getByRole('button', { name: 'Abre OK', exact: true }).click();
+    await page.getByRole('button', { name: 'No disparó', exact: true }).click();
+    await page.getByRole('button', { name: /1 × I.*\(0°\)/ }).click();
+    await ingresarConTecladoPropio(page, '22');
+    await page.getByRole('button', { name: /1 × I.*\(180°\)/ }).click();
+    await ingresarConTecladoPropio(page, '26');
+    await expect(page.locator('ieba-vista-fuga')).toContainText('PASA');
 
-    // 3b. Tablero: verificar Coordinación Cable–ITM con subíndices reales, Balance / kVAr y Calor (ΔT)
+    // 3b. Tablero: verificar método constructivo IEC, subíndices reales, Balance / kVAr y Calor (ΔT)
     await page.getByRole('button', { name: 'Tablero', exact: true }).click();
     await expect(page.locator('ieba-vista-tablero')).toContainText('Coordinación Cable–ITM');
     await expect(page.locator('ieba-vista-tablero sub').first()).toBeVisible();
     await expect(page.locator('ieba-vista-tablero')).not.toContainText('I_z');
+    await page.getByLabel('Método constructivo de instalación').selectOption('D1');
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Temp. suelo');
     await page.getByRole('button', { name: /Balance \/ kVAr/ }).click();
     await expect(page.locator('ieba-vista-tablero')).toContainText('Balance trifásico');
     await page.getByRole('button', { name: /Calor \(ΔT\)/ }).click();

@@ -534,7 +534,7 @@ export class IebaVistaInforme extends LitElement {
                   <h2 class="m3-title-medium">Todavía no guardaste mediciones en esta obra</h2>
                   <p class="m3-body">
                     Desde <strong>Caída ΔV</strong>, <strong>Lazo Ω</strong>,
-                    <strong>Fuga / MΩ</strong> o <strong>Tablero</strong> tocá «Guardar» para ir
+                    <strong>Fuga / ID</strong> o <strong>Tablero</strong> tocá «Guardar» para ir
                     armando el listado con trazabilidad automática de norma e instrumento.
                   </p>
                 </section>

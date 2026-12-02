@@ -2,9 +2,12 @@ import {
   evaluarAislacionMegohmetro,
   evaluarFugaPinza,
   evaluarPruebaDiferencial,
+  type ClaseDiferencial,
   type FondoEscalaMegohmetroMohm,
+  type FormaOndaEnsayoRcd,
   type LecturaAislacionPar,
   type ResultadoAislacionMegohmetro,
+  type ResultadoBotonTest,
   type ResultadoFugaPinza,
   type ResultadoMedioIn,
   type ResultadoPruebaDiferencial,
@@ -57,14 +60,28 @@ export interface EstadoFugaVm {
   readonly resultadoMegohmetro: ResultadoAislacionMegohmetro;
   /** Tipo temporal del diferencial ensayado (`general` o `selectivo_s`). */
   readonly tipoTemporalDiferencial: TipoTemporalDiferencial;
-  /** Resultado del ensayo de no-disparo a `0,5 × IΔn`. */
+  /** Clase de forma de onda del diferencial (`AC`, `A`, `F`, `B`). */
+  readonly claseDiferencial: ClaseDiferencial;
+  /** Forma de onda aplicada en el ensayo (`ca_senoidal` o `cc_pulsante`). */
+  readonly formaOndaEnsayo: FormaOndaEnsayoRcd;
+  /** Prueba mecánica del botón Test en el frente del ID. */
+  readonly botonTest: ResultadoBotonTest;
+  /** Tensión de contacto `U_f` medida durante el ensayo (V), o null. */
+  readonly tensionContactoUfV: number | null;
+  /** Tensión límite de contacto `U_L` (`24 V` húmedo/obra o `50 V` seco). */
+  readonly tensionLimiteContactoV: 24 | 50;
+  /** Resultado del ensayo de no-disparo a `0,5 × IΔn` (o `0,35 × IΔn` en pulsante). */
   readonly pruebaMedioIn: ResultadoMedioIn;
   /** Tiempo de disparo medido a `1 × IΔn` a `0°` (ms), o null. */
   readonly tiempo1x0Ms: number | null;
   /** Tiempo de disparo medido a `1 × IΔn` a `180°` (ms), o null. */
   readonly tiempo1x180Ms: number | null;
-  /** Tiempo de disparo medido a `5 × IΔn` (ms), o null. */
+  /** Tiempo de disparo medido a `2 × IΔn` (ms), o null. */
+  readonly tiempo2xMs: number | null;
+  /** Tiempo de disparo medido a `5 × IΔn` a `0°` (ms), o null. */
   readonly tiempo5xMs: number | null;
+  /** Tiempo de disparo medido a `5 × IΔn` a `180°` (ms), o null. */
+  readonly tiempo5x180Ms: number | null;
   /** Corriente de disparo medida en ensayo de rampa (mA), o null. */
   readonly corrienteRampaMa: number | null;
   /** Indica si el usuario confirmó los límites de tiempos frente a AEA 90364 / SRT 900/15. */
@@ -104,10 +121,17 @@ export class FugaViewModel {
       referenciaMinimaMohm: 1.0,
       referenciaVerificadaUsuario: false,
       tipoTemporalDiferencial: 'general',
+      claseDiferencial: 'AC',
+      formaOndaEnsayo: 'ca_senoidal',
+      botonTest: 'no_ensayado',
+      tensionContactoUfV: null,
+      tensionLimiteContactoV: 24,
       pruebaMedioIn: 'no_ensayado',
       tiempo1x0Ms: null,
       tiempo1x180Ms: null,
+      tiempo2xMs: null,
       tiempo5xMs: null,
+      tiempo5x180Ms: null,
       corrienteRampaMa: null,
       limitesDiferencialVerificados: false,
     };
@@ -116,33 +140,47 @@ export class FugaViewModel {
 
   /** Recalcula los resultados de pinza, megóhmetro y probador de diferenciales. */
   private recalcular(datos: CamposFugaEditables): EstadoFugaVm {
+    const formaOndaEfectiva: FormaOndaEnsayoRcd =
+      datos.claseDiferencial === 'AC' ? 'ca_senoidal' : datos.formaOndaEnsayo;
+    const normalizados: CamposFugaEditables = {
+      ...datos,
+      formaOndaEnsayo: formaOndaEfectiva,
+    };
+
     const resultadoPinza = evaluarFugaPinza({
-      sensibilidadMa: datos.sensibilidadMa,
-      modoPinza: datos.modoPinza,
-      fugaDirectaMa: datos.fugaDirectaMa,
-      corrienteFaseA: datos.corrienteFaseA,
-      corrienteNeutroA: datos.corrienteNeutroA,
+      sensibilidadMa: normalizados.sensibilidadMa,
+      modoPinza: normalizados.modoPinza,
+      fugaDirectaMa: normalizados.fugaDirectaMa,
+      corrienteFaseA: normalizados.corrienteFaseA,
+      corrienteNeutroA: normalizados.corrienteNeutroA,
     });
     const resultadoMegohmetro = evaluarAislacionMegohmetro({
-      tensionEnsayoV: datos.tensionEnsayoV,
-      lineaTierra: datos.lineaTierra,
-      neutroTierra: datos.neutroTierra,
-      lineaNeutro: datos.lineaNeutro,
-      referenciaMinimaMohm: datos.referenciaMinimaMohm,
-      referenciaVerificadaUsuario: datos.referenciaVerificadaUsuario,
+      tensionEnsayoV: normalizados.tensionEnsayoV,
+      lineaTierra: normalizados.lineaTierra,
+      neutroTierra: normalizados.neutroTierra,
+      lineaNeutro: normalizados.lineaNeutro,
+      referenciaMinimaMohm: normalizados.referenciaMinimaMohm,
+      referenciaVerificadaUsuario: normalizados.referenciaVerificadaUsuario,
     });
     const resultadoDiferencial = evaluarPruebaDiferencial({
-      sensibilidadMa: datos.sensibilidadMa,
-      tipoTemporal: datos.tipoTemporalDiferencial,
-      pruebaMedioIn: datos.pruebaMedioIn,
-      tiempo1x0Ms: datos.tiempo1x0Ms,
-      tiempo1x180Ms: datos.tiempo1x180Ms,
-      tiempo5xMs: datos.tiempo5xMs,
-      corrienteRampaMa: datos.corrienteRampaMa,
-      limitesVerificadosUsuario: datos.limitesDiferencialVerificados,
+      sensibilidadMa: normalizados.sensibilidadMa,
+      tipoTemporal: normalizados.tipoTemporalDiferencial,
+      claseDiferencial: normalizados.claseDiferencial,
+      formaOndaEnsayo: normalizados.formaOndaEnsayo,
+      botonTest: normalizados.botonTest,
+      tensionContactoUfV: normalizados.tensionContactoUfV,
+      tensionLimiteContactoV: normalizados.tensionLimiteContactoV,
+      pruebaMedioIn: normalizados.pruebaMedioIn,
+      tiempo1x0Ms: normalizados.tiempo1x0Ms,
+      tiempo1x180Ms: normalizados.tiempo1x180Ms,
+      tiempo2xMs: normalizados.tiempo2xMs,
+      tiempo5xMs: normalizados.tiempo5xMs,
+      tiempo5x180Ms: normalizados.tiempo5x180Ms,
+      corrienteRampaMa: normalizados.corrienteRampaMa,
+      limitesVerificadosUsuario: normalizados.limitesDiferencialVerificados,
     });
     return {
-      ...datos,
+      ...normalizados,
       resultadoPinza,
       resultadoMegohmetro,
       resultadoDiferencial,
@@ -168,10 +206,17 @@ export class FugaViewModel {
         referenciaMinimaMohm: ant.referenciaMinimaMohm,
         referenciaVerificadaUsuario: ant.referenciaVerificadaUsuario,
         tipoTemporalDiferencial: ant.tipoTemporalDiferencial,
+        claseDiferencial: ant.claseDiferencial,
+        formaOndaEnsayo: ant.formaOndaEnsayo,
+        botonTest: ant.botonTest,
+        tensionContactoUfV: ant.tensionContactoUfV,
+        tensionLimiteContactoV: ant.tensionLimiteContactoV,
         pruebaMedioIn: ant.pruebaMedioIn,
         tiempo1x0Ms: ant.tiempo1x0Ms,
         tiempo1x180Ms: ant.tiempo1x180Ms,
+        tiempo2xMs: ant.tiempo2xMs,
         tiempo5xMs: ant.tiempo5xMs,
+        tiempo5x180Ms: ant.tiempo5x180Ms,
         corrienteRampaMa: ant.corrienteRampaMa,
         limitesDiferencialVerificados: ant.limitesDiferencialVerificados,
         ...parcial,
@@ -187,13 +232,17 @@ export class FugaViewModel {
     this.actualizar({ [par]: lectura });
   }
 
-  /** Limpia las lecturas cargadas del ensayo de diferencial para iniciar una nueva prueba. */
+  /** Limpia todas las lecturas del ensayo de diferencial para iniciar una nueva prueba. */
   limpiarEnsayoDiferencial(): void {
     this.actualizar({
+      botonTest: 'no_ensayado',
+      tensionContactoUfV: null,
       pruebaMedioIn: 'no_ensayado',
       tiempo1x0Ms: null,
       tiempo1x180Ms: null,
+      tiempo2xMs: null,
       tiempo5xMs: null,
+      tiempo5x180Ms: null,
       corrienteRampaMa: null,
     });
   }

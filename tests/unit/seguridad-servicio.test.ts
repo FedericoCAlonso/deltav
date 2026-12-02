@@ -111,7 +111,8 @@ describe('Etapa 2 — Seguridad eléctrica en servicio: PAT TT, Lazo Z_s y Difer
       limitesVerificadosUsuario: false,
     });
     expect(disparoMedio.zona).toBe('claramente_fuera');
-    expect(disparoMedio.hipotesis.some((h) => h.titulo.includes('0,5 × IΔn'))).toBe(true);
+    expect(disparoMedio.veredictoGlobal).toBe('no_pasa');
+    expect(disparoMedio.hipotesis.some((h) => h.titulo.includes('0,5 × I_Δn'))).toBe(true);
     expect(disparoMedio.hipotesis.some((h) => h.siguienteMedicion.includes('térmicas'))).toBe(true);
 
     // Selectivo tipo S demasiado rápido (pierde selectividad cronométrica)
@@ -141,7 +142,51 @@ describe('Etapa 2 — Seguridad eléctrica en servicio: PAT TT, Lazo Z_s y Difer
       limitesVerificadosUsuario: false,
     });
     expect(incompleto.zona).toBe('no_concluyente');
+    expect(incompleto.veredictoGlobal).toBe('parcial');
     expect(incompleto.hipotesis.some((h) => h.titulo.includes('semiciclo opuesto'))).toBe(true);
+
+    // Ensayo completo Tipo A con CC pulsante, Test OK, U_f ≤ 24 V, 2× y 5× 0°/180° -> PASA
+    const tipoAPasa = evaluarPruebaDiferencial({
+      sensibilidadMa: 30,
+      tipoTemporal: 'general',
+      claseDiferencial: 'A',
+      formaOndaEnsayo: 'cc_pulsante',
+      botonTest: 'abre_ok',
+      tensionContactoUfV: 6.5,
+      tensionLimiteContactoV: 24,
+      pruebaMedioIn: 'no_disparo',
+      tiempo1x0Ms: 24,
+      tiempo1x180Ms: 27,
+      tiempo2xMs: 19,
+      tiempo5xMs: 13,
+      tiempo5x180Ms: 15,
+      corrienteRampaMa: 36, // En CC pulsante Tipo A 30 mA la ventana es [10,5; 42] mA -> PASA
+      limitesVerificadosUsuario: false,
+    });
+    expect(tipoAPasa.veredictoGlobal).toBe('pasa');
+    expect(tipoAPasa.etiquetaVeredicto).toBe('PASA');
+    expect(tipoAPasa.ventanaRampaMa.min).toBeCloseTo(10.5, 2);
+    expect(tipoAPasa.ventanaRampaMa.max).toBeCloseTo(42, 2);
+    expect(tipoAPasa.verificaciones.length).toBe(7);
+    expect(tipoAPasa.verificaciones.every((v) => v.estado === 'pasa')).toBe(true);
+
+    // Tensión de contacto U_f > U_L o botón Test que no abre -> NO PASA
+    const fallaSeguridad = evaluarPruebaDiferencial({
+      sensibilidadMa: 30,
+      tipoTemporal: 'general',
+      claseDiferencial: 'AC',
+      botonTest: 'no_abre',
+      tensionContactoUfV: 32,
+      tensionLimiteContactoV: 24,
+      pruebaMedioIn: 'no_ensayado',
+      tiempo1x0Ms: null,
+      tiempo1x180Ms: null,
+      tiempo5xMs: null,
+      corrienteRampaMa: null,
+      limitesVerificadosUsuario: false,
+    });
+    expect(fallaSeguridad.veredictoGlobal).toBe('no_pasa');
+    expect(fallaSeguridad.verificaciones.filter((v) => v.estado === 'no_pasa').length).toBe(2);
   });
 
   it('FugaViewModel y LazoSimpleViewModel integran fondo de escala configurable, diferencial y PAT/Z_s', () => {

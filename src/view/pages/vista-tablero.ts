@@ -3,6 +3,12 @@ import { formatearNumeroAr } from '../../model/core/formato.js';
 import type { EntradaTransparencia } from '../../model/core/tipos.js';
 import { SECCIONES_COMERCIALES_IEC_MM2 } from '../../model/modulos/caida-tension/norma-iec60364.js';
 import {
+  FACTORES_SUELO_KS_IEC,
+  METODOS_INSTALACION_IEC,
+  obtenerInfoMetodoInstalacion,
+  type MetodoInstalacionIec,
+} from '../../model/modulos/tablero-protecciones/ampacidad-iec60364.js';
+import {
   CALIBRES_ITM_COMERCIALES_A,
   type CurvaMagneticaItm,
 } from '../../model/modulos/tablero-protecciones/calculo-tablero.js';
@@ -263,7 +269,7 @@ export class IebaVistaTablero extends LitElement {
         sector: est.sector.trim() || 'Coordinación Cable–ITM',
         tipo: 'tablero_protecciones',
         valorPrincipal: `I_z = ${formatearNumeroAr(r.corrienteAdmisibleIzA, 1)} A · ITM ${est.calibreItmInA} A (${est.curvaItm}) · Z_s,op ≤ ${formatearNumeroAr(r.zLazoMaxOperativaOhm, 2)} Ω`,
-        datosEntrada: `${est.conductoresPorFase} × ${formatearNumeroAr(est.seccionMm2, 1)} mm² ${est.material} · I_b = ${formatearNumeroAr(est.corrienteProyectoIbA, 1)} A · I_z0 = ${formatearNumeroAr(est.ampacidadBaseIz0A, 1)} A (k_t=${formatearNumeroAr(est.factorTemperaturaKt, 2)}, k_a=${formatearNumeroAr(est.factorAgrupamientoKa, 2)})`,
+        datosEntrada: `${est.conductoresPorFase} × ${formatearNumeroAr(est.seccionMm2, 1)} mm² ${est.material} (${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}, ${est.metodoInstalacion}, ${est.conductoresCargados} cond.) · I_b = ${formatearNumeroAr(est.corrienteProyectoIbA, 1)} A · I_z0 = ${formatearNumeroAr(est.ampacidadBaseIz0A, 1)} A (k_t=${formatearNumeroAr(est.factorTemperaturaKt, 2)}, k_a=${formatearNumeroAr(est.factorAgrupamientoKa, 2)}${est.factorSueloKs !== 1 ? `, k_s=${formatearNumeroAr(est.factorSueloKs, 2)}` : ''})`,
         zona: r.zona,
         conclusion: r.resumen,
       });
@@ -299,6 +305,7 @@ export class IebaVistaTablero extends LitElement {
     const rItm = est.resultadoItm;
     const rBal = est.resultadoBalance;
     const rTer = est.resultadoTermografia;
+    const infoMetodo = obtenerInfoMetodoInstalacion(est.metodoInstalacion);
     const curvas: readonly CurvaMagneticaItm[] = ['B', 'C', 'D'];
 
     const zonaActual =
@@ -489,6 +496,86 @@ export class IebaVistaTablero extends LitElement {
           ${
             est.submodo === 'cable_itm'
               ? html`
+                  <!-- CONFIGURACIÓN CONSTRUCTIVA DEL CABLE Y TENDIDO (IEC 60364-5-52 / AEA) -->
+                  <div class="m3-field-group">
+                    <label class="m3-field-label" for="metodo-inst-tablero"
+                      >Método constructivo de instalación</label
+                    >
+                    <select
+                      id="metodo-inst-tablero"
+                      class="m3-select"
+                      .value=${est.metodoInstalacion}
+                      @change=${(ev: Event) =>
+                        vm.tableroVm.actualizar({
+                          metodoInstalacion: (ev.target as HTMLSelectElement)
+                            .value as MetodoInstalacionIec,
+                        })}
+                    >
+                      ${METODOS_INSTALACION_IEC.map(
+                        (m) => html`
+                          <option value=${m.id} ?selected=${est.metodoInstalacion === m.id}>
+                            ${m.etiquetaCorta}
+                          </option>
+                        `,
+                      )}
+                    </select>
+                  </div>
+
+                  <div class="grilla-3">
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        vm.tableroVm.actualizar({
+                          material: est.material === 'cobre' ? 'aluminio' : 'cobre',
+                        })}
+                    >
+                      <small>Conductor</small>
+                      <span>${est.material === 'cobre' ? 'Cobre (Cu)' : 'Aluminio (Al)'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        vm.tableroVm.actualizar({
+                          aislamiento: est.aislamiento === 'pvc_70' ? 'xlpe_90' : 'pvc_70',
+                        })}
+                    >
+                      <small>Aislación</small>
+                      <span>${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        vm.tableroVm.actualizar({
+                          conductoresCargados: est.conductoresCargados === 2 ? 3 : 2,
+                        })}
+                    >
+                      <small>Cargados</small>
+                      <span>${est.conductoresCargados === 2 ? '2 (Mono)' : '3 (Tri)'}</span>
+                    </button>
+                  </div>
+
+                  <div class="chips-fila" role="group" aria-label="Sección del cable">
+                    ${SECCIONES_COMERCIALES_IEC_MM2.map((s) => {
+                      const activo = Math.abs(s - est.seccionMm2) < 1e-6;
+                      return html`
+                        <button
+                          type="button"
+                          class=${`chip m3-num ${activo ? 'activo' : ''}`}
+                          aria-pressed=${activo ? 'true' : 'false'}
+                          @click=${() => vm.tableroVm.actualizar({ seccionMm2: s })}
+                        >
+                          ${activo ? iconoCheck() : null}
+                          ${formatearNumeroAr(s, s % 1 === 0 ? 0 : 1)} mm²
+                        </button>
+                      `;
+                    })}
+                  </div>
+
                   <div class="chips-fila" role="group" aria-label="Calibre ITM">
                     ${CALIBRES_ITM_COMERCIALES_A.map(
                       (inA) => html`
@@ -498,7 +585,7 @@ export class IebaVistaTablero extends LitElement {
                           aria-pressed=${est.calibreItmInA === inA ? 'true' : 'false'}
                           @click=${() => vm.tableroVm.actualizar({ calibreItmInA: inA })}
                         >
-                          ${est.calibreItmInA === inA ? iconoCheck() : null} ${inA} A
+                          ${est.calibreItmInA === inA ? iconoCheck() : null} I<sub>n</sub> ${inA} A
                         </button>
                       `,
                     )}
@@ -539,18 +626,19 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Ampacidad base de tabla (Iz0 — AEA 90364)',
+                          'Ampacidad base de tabla (Iz0 — editable AEA 90364)',
                           'A',
                           est.ampacidadBaseIz0A,
                           (v) =>
                             vm.tableroVm.actualizar({
                               ampacidadBaseIz0A: Math.max(1, v),
                               iz0VerificadaUsuario: true,
+                              origenIz0: 'manual_usuario',
                             }),
                         )}
                     >
                       <small>
-                        I<sub>z0</sub> (${est.iz0VerificadaUsuario ? 'verif.' : 'a verif. AEA'})
+                        I<sub>z0</sub> (${est.iz0VerificadaUsuario ? 'AEA verif.' : 'Ref. IEC'})
                       </small>
                       <span>${formatearNumeroAr(est.ampacidadBaseIz0A, 1)} A</span>
                     </button>
@@ -560,17 +648,25 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Factor de corrección por temperatura (kt)',
-                          '',
-                          est.factorTemperaturaKt,
+                          infoMetodo.esEnterrado
+                            ? 'Temperatura del terreno (°C)'
+                            : 'Temperatura ambiente (°C)',
+                          '°C',
+                          est.tempAmbienteDisenoC,
                           (v) =>
                             vm.tableroVm.actualizar({
-                              factorTemperaturaKt: Math.min(1.5, Math.max(0.2, v)),
+                              tempAmbienteDisenoC: Math.min(65, Math.max(-10, v)),
                             }),
+                          true,
                         )}
                     >
-                      <small>Factor temp. (k<sub>t</sub>)</small>
-                      <span>${formatearNumeroAr(est.factorTemperaturaKt, 2)}</span>
+                      <small>
+                        ${infoMetodo.esEnterrado ? 'Temp. suelo' : 'Temp. amb.'} → k<sub>t</sub>
+                      </small>
+                      <span
+                        >${formatearNumeroAr(est.tempAmbienteDisenoC, 0)} °C
+                        (${formatearNumeroAr(est.factorTemperaturaKt, 2)})</span
+                      >
                     </button>
 
                     <button
@@ -578,20 +674,60 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Factor de agrupamiento (ka)',
-                          '',
-                          est.factorAgrupamientoKa,
+                          'Cantidad de circuitos agrupados',
+                          'circ.',
+                          est.circuitosAgrupados,
                           (v) =>
                             vm.tableroVm.actualizar({
-                              factorAgrupamientoKa: Math.min(1, Math.max(0.2, v)),
+                              circuitosAgrupados: Math.min(20, Math.max(1, Math.round(v))),
                             }),
                         )}
                     >
-                      <small>Agrupamiento (k<sub>a</sub>)</small>
-                      <span>${formatearNumeroAr(est.factorAgrupamientoKa, 2)}</span>
+                      <small>Agrupados → k<sub>a</sub></small>
+                      <span
+                        >${est.circuitosAgrupados} circ.
+                        (${formatearNumeroAr(est.factorAgrupamientoKa, 2)})</span
+                      >
                     </button>
                   </div>
 
+                  ${
+                    infoMetodo.esEnterrado
+                      ? html`
+                          <div class="m3-field-group">
+                            <label class="m3-field-label" for="suelo-ks-tablero"
+                              >Resistividad térmica del terreno → k<sub>s</sub></label
+                            >
+                            <select
+                              id="suelo-ks-tablero"
+                              class="m3-select"
+                              .value=${String(est.resistividadTerrenoKmPorW)}
+                              @change=${(ev: Event) =>
+                                vm.tableroVm.actualizar({
+                                  resistividadTerrenoKmPorW: Number(
+                                    (ev.target as HTMLSelectElement).value,
+                                  ),
+                                })}
+                            >
+                              ${FACTORES_SUELO_KS_IEC.map(
+                                (f) => html`
+                                  <option
+                                    value=${String(f.resistividadKmPorW)}
+                                    ?selected=${
+                                      Math.abs(
+                                        f.resistividadKmPorW - est.resistividadTerrenoKmPorW,
+                                      ) < 1e-6
+                                    }
+                                  >
+                                    ${f.etiqueta} (factor ${formatearNumeroAr(f.factorKs, 2)})
+                                  </option>
+                                `,
+                              )}
+                            </select>
+                          </div>
+                        `
+                      : null
+                  }
                   ${
                     est.presetsAmpacidadAea.length > 0
                       ? html`
@@ -609,6 +745,7 @@ export class IebaVistaTablero extends LitElement {
                                     vm.tableroVm.actualizar({
                                       ampacidadBaseIz0A: p.amperios,
                                       iz0VerificadaUsuario: p.estadoTabla === 'verificado_usuario',
+                                      origenIz0: 'manual_usuario',
                                     })}
                                 >
                                   ${p.etiqueta}: ${formatearNumeroAr(p.amperios, 0)} A
@@ -622,22 +759,13 @@ export class IebaVistaTablero extends LitElement {
 
                   <details class="afinar">
                     <summary>
-                      Cortocircuito en fin de línea (Z<sub>s</sub>) y sección del cable
+                      Cortocircuito (Z<sub>s</sub>), paralelo (n) y factores k<sub>t</sub> / k<sub
+                        >a</sub
+                      >
+                      manuales
                     </summary>
                     <div class="afinar-cuerpo">
-                      <div class="chips-fila" role="group" aria-label="Sección del cable">
-                        ${SECCIONES_COMERCIALES_IEC_MM2.map(
-                          (s) => html`
-                            <button
-                              type="button"
-                              class=${`chip m3-num ${Math.abs(s - est.seccionMm2) < 1e-6 ? 'activo' : ''}`}
-                              @click=${() => vm.tableroVm.actualizar({ seccionMm2: s })}
-                            >
-                              ${formatearNumeroAr(s, s % 1 === 0 ? 0 : 1)} mm²
-                            </button>
-                          `,
-                        )}
-                      </div>
+                      <p class="m3-body">${infoMetodo.descripcionObra}.</p>
                       <div class="grilla-2">
                         <button
                           type="button"
@@ -662,18 +790,59 @@ export class IebaVistaTablero extends LitElement {
                             }
                           </span>
                         </button>
+
                         <button
                           type="button"
                           class="m3-field-btn"
                           @click=${() =>
-                            vm.tableroVm.actualizar({
-                              aislamiento: est.aislamiento === 'pvc_70' ? 'xlpe_90' : 'pvc_70',
-                            })}
+                            this.abrirTeclado(
+                              'Conductores en paralelo por fase (n)',
+                              'cond.',
+                              est.conductoresPorFase,
+                              (v) =>
+                                vm.tableroVm.actualizar({
+                                  conductoresPorFase: Math.min(12, Math.max(1, Math.round(v))),
+                                }),
+                            )}
                         >
-                          <small>Aislamiento (k)</small>
-                          <span
-                            >${est.aislamiento === 'pvc_70' ? 'PVC (k=115/76)' : 'XLPE (k=143/94)'}</span
-                          >
+                          <small>Paralelo (n)</small>
+                          <span>${est.conductoresPorFase} × fase</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="m3-field-btn"
+                          @click=${() =>
+                            this.abrirTeclado(
+                              'Factor de temperatura manual (kt)',
+                              '',
+                              est.factorTemperaturaKt,
+                              (v) =>
+                                vm.tableroVm.actualizar({
+                                  factorTemperaturaKt: Math.min(1.5, Math.max(0.2, v)),
+                                }),
+                            )}
+                        >
+                          <small>k<sub>t</sub> manual</small>
+                          <span>${formatearNumeroAr(est.factorTemperaturaKt, 2)}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="m3-field-btn"
+                          @click=${() =>
+                            this.abrirTeclado(
+                              'Factor de agrupamiento manual (ka)',
+                              '',
+                              est.factorAgrupamientoKa,
+                              (v) =>
+                                vm.tableroVm.actualizar({
+                                  factorAgrupamientoKa: Math.min(1, Math.max(0.2, v)),
+                                }),
+                            )}
+                        >
+                          <small>k<sub>a</sub> manual</small>
+                          <span>${formatearNumeroAr(est.factorAgrupamientoKa, 2)}</span>
                         </button>
                       </div>
                     </div>

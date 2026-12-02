@@ -2,8 +2,11 @@ import { LitElement, css, html, type PropertyDeclarations, type TemplateResult }
 import { formatearNumeroAr, formatearRangoIntervaloAr } from '../../model/core/formato.js';
 import type { EntradaTransparencia } from '../../model/core/tipos.js';
 import type {
+  ClaseDiferencial,
   FondoEscalaMegohmetroMohm,
+  FormaOndaEnsayoRcd,
   LecturaAislacionPar,
+  ResultadoBotonTest,
   ResultadoMedioIn,
   SensibilidadDiferencialMa,
   TensionEnsayoMegohmetroV,
@@ -158,6 +161,60 @@ export class IebaVistaFuga extends LitElement {
       .btn-grow {
         flex: 1;
       }
+
+      .lista-verif {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .fila-verif {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: var(--md-sys-shape-small);
+        background: var(--md-sys-color-surface-container-low);
+        font-size: var(--md-sys-typescale-body-small-size);
+      }
+
+      .verif-datos {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .verif-criterio {
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: var(--md-sys-typescale-label-medium-size);
+      }
+
+      details.bloque-extra {
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        padding: 2px 12px;
+      }
+
+      details.bloque-extra summary {
+        display: flex;
+        align-items: center;
+        min-height: var(--ieba-touch-min);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        color: var(--md-sys-color-primary);
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .cuerpo-extra {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 4px 0 12px;
+      }
     `,
   ];
 
@@ -262,27 +319,13 @@ export class IebaVistaFuga extends LitElement {
       });
     } else {
       const r = est.resultadoDiferencial;
-      const partes: string[] = [];
-      if (est.pruebaMedioIn !== 'no_ensayado') {
-        partes.push(`0,5×: ${est.pruebaMedioIn === 'no_disparo' ? 'OK' : 'DISPARÓ'}`);
-      }
-      if (est.tiempo1x0Ms !== null) {
-        partes.push(`1× 0°: ${formatearNumeroAr(est.tiempo1x0Ms, 0)} ms`);
-      }
-      if (est.tiempo1x180Ms !== null) {
-        partes.push(`1× 180°: ${formatearNumeroAr(est.tiempo1x180Ms, 0)} ms`);
-      }
-      if (est.tiempo5xMs !== null) {
-        partes.push(`5×: ${formatearNumeroAr(est.tiempo5xMs, 0)} ms`);
-      }
-      if (est.corrienteRampaMa !== null) {
-        partes.push(`Rampa: ${formatearNumeroAr(est.corrienteRampaMa, 1)} mA`);
-      }
+      const partes = r.verificaciones.map((v) => `${v.prueba}: ${v.medido}`);
       void vm.informeVm.agregarEntrada({
         sector: est.sector.trim() || `Diferencial ${est.sensibilidadMa} mA`,
         tipo: 'diferencial_id',
-        valorPrincipal: partes.length > 0 ? partes.join(' · ') : 'Sin lecturas',
-        datosEntrada: `ID ${est.sensibilidadMa} mA (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Selectivo S' : 'General'}) · IEC 61008-1 / 61557-6`,
+        valorPrincipal:
+          partes.length > 0 ? `${r.etiquetaVeredicto} · ${partes.join(' · ')}` : 'Sin lecturas',
+        datosEntrada: `ID ${est.sensibilidadMa} mA Clase ${est.claseDiferencial} (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Selectivo S' : 'General'}, U_L=${est.tensionLimiteContactoV} V) · IEC 61008-1 / 61557-6`,
         zona: r.zona,
         conclusion: r.resumen,
       });
@@ -295,7 +338,17 @@ export class IebaVistaFuga extends LitElement {
     const vm = this.appVm;
     if (!est || !vm) return html`<div class="contenedor"></div>`;
 
-    const sensibilidades: readonly SensibilidadDiferencialMa[] = [10, 30, 100, 300];
+    const sensibilidades: readonly SensibilidadDiferencialMa[] = [10, 30, 100, 300, 500];
+    const clasesRcd: readonly ClaseDiferencial[] = ['AC', 'A', 'F', 'B'];
+    const formasOnda: readonly { readonly id: FormaOndaEnsayoRcd; readonly label: string }[] = [
+      { id: 'ca_senoidal', label: 'CA senoidal' },
+      { id: 'cc_pulsante', label: 'CC pulsante' },
+    ];
+    const opcionesTest: readonly { readonly id: ResultadoBotonTest; readonly label: string }[] = [
+      { id: 'no_ensayado', label: 'Sin probar' },
+      { id: 'abre_ok', label: 'Abre OK' },
+      { id: 'no_abre', label: 'No abre' },
+    ];
     const tensionesMega: readonly TensionEnsayoMegohmetroV[] = [250, 500, 1000];
     const fondosEscala: readonly FondoEscalaMegohmetroMohm[] = [200, 500, 1000, 2000];
     const opcionesMedioIn: readonly { readonly id: ResultadoMedioIn; readonly label: string }[] = [
@@ -319,7 +372,7 @@ export class IebaVistaFuga extends LitElement {
         ? resPinza.etiquetaZona
         : est.submodo === 'megohmetro'
           ? resMega.etiquetaZona
-          : resDif.etiquetaZona;
+          : resDif.etiquetaVeredicto;
     const resumenActual =
       est.submodo === 'pinza'
         ? resPinza.resumen
@@ -346,13 +399,9 @@ export class IebaVistaFuga extends LitElement {
           ? resMega.peorPar
             ? `${resMega.peorPar.lectura.mayorQueEscala ? '> ' : ''}${formatearNumeroAr(resMega.peorPar.lectura.valorMohm, 2)} MΩ`
             : '— MΩ'
-          : resDif.peorTiempo1xMs !== null
-            ? `${formatearNumeroAr(resDif.peorTiempo1xMs, 0)} ms (1×)`
-            : est.tiempo5xMs !== null
-              ? `${formatearNumeroAr(est.tiempo5xMs, 0)} ms (5×)`
-              : est.corrienteRampaMa !== null
-                ? `${formatearNumeroAr(est.corrienteRampaMa, 1)} mA`
-                : '— ms';
+          : resDif.veredictoGlobal !== 'pendiente'
+            ? resDif.etiquetaVeredicto
+            : '— ms';
 
     return html`
       <div class="contenedor">
@@ -365,7 +414,8 @@ export class IebaVistaFuga extends LitElement {
                   ? html`Diferencial I<sub>Δn</sub> = ${est.sensibilidadMa} mA`
                   : est.submodo === 'megohmetro'
                     ? `Aislación (${est.tensionEnsayoV} V CC)`
-                    : html`Ensayo diferencial I<sub>Δn</sub> = ${est.sensibilidadMa} mA
+                    : html`Ensayo diferencial I<sub>Δn</sub> = ${est.sensibilidadMa} mA · Clase
+                        ${est.claseDiferencial}
                         (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Tipo S' : 'General'})`
               }
             </span>
@@ -396,14 +446,14 @@ export class IebaVistaFuga extends LitElement {
               ? html`
                   <div class="pildora m3-num">
                     <span>
-                      1× máx.:
+                      1×:
                       <strong>
                         ${resDif.limiteMin1xMs > 0 ? `${resDif.limiteMin1xMs}–` : '≤ '}${resDif.limiteMax1xMs}
                         ms
                       </strong>
                     </span>
                     <span>
-                      5× máx.:
+                      5×:
                       <strong>
                         ${resDif.limiteMin5xMs > 0 ? `${resDif.limiteMin5xMs}–` : '≤ '}${resDif.limiteMax5xMs}
                         ms
@@ -411,9 +461,42 @@ export class IebaVistaFuga extends LitElement {
                     </span>
                     <span>
                       Rampa:
-                      <strong>${formatearRangoIntervaloAr(resDif.ventanaRampaMa, 'mA', 0)}</strong>
+                      <strong>${formatearRangoIntervaloAr(resDif.ventanaRampaMa, 'mA', 1)}</strong>
                     </span>
+                    <span> U<sub>L</sub>: <strong>${est.tensionLimiteContactoV} V</strong> </span>
                   </div>
+
+                  ${
+                    resDif.verificaciones.length > 0
+                      ? html`
+                          <div class="lista-verif" aria-label="Detalle prueba por prueba">
+                            ${resDif.verificaciones.map(
+                              (v) => html`
+                                <div class="fila-verif m3-num">
+                                  <div class="verif-datos">
+                                    <strong>${renderTextoElectrico(v.prueba)}: ${v.medido}</strong>
+                                    <span class="verif-criterio"
+                                      >Criterio: ${renderTextoElectrico(v.criterio)}</span
+                                    >
+                                  </div>
+                                  <span
+                                    class=${`m3-badge ${v.estado === 'pasa' ? 'ok' : v.estado === 'limite' ? 'warn' : 'error'}`}
+                                  >
+                                    ${
+                                      v.estado === 'pasa'
+                                        ? 'PASA'
+                                        : v.estado === 'limite'
+                                          ? 'LÍMITE'
+                                          : 'NO PASA'
+                                    }
+                                  </span>
+                                </div>
+                              `,
+                            )}
+                          </div>
+                        `
+                      : null
+                  }
                 `
               : null
           }
@@ -455,7 +538,7 @@ export class IebaVistaFuga extends LitElement {
               aria-pressed=${est.submodo === 'diferencial' ? 'true' : 'false'}
               @click=${() => vm.fugaVm.actualizar({ submodo: 'diferencial' })}
             >
-              ${est.submodo === 'diferencial' ? iconoCheck() : null} Disyuntor
+              ${est.submodo === 'diferencial' ? iconoCheck() : null} Diferencial (ID)
             </button>
           </div>
 
@@ -465,7 +548,9 @@ export class IebaVistaFuga extends LitElement {
                 ? 'Con luz prendida, abrazá Fase y Neutro juntos con la pinza de fugas para ver qué tan cerca estás del disparo.'
                 : est.submodo === 'megohmetro'
                   ? 'Con luz cortada y artefactos/LEDs desconectados, cargá las lecturas en MΩ para ubicar qué cable tiene pérdida.'
-                  : 'Cargá los tiempos del probador de diferenciales: a 0,5× no debe saltar; a 1× y 5× debe cortar dentro del límite.'
+                  : html`Elegí las características del ID (I<sub>Δn</sub>, clase AC/A/F/B, General o
+                      Tipo S) y cargá las lecturas del probador para ver prueba por prueba si
+                      <strong>PASA</strong> o <strong>NO PASA</strong>.`
             }
           </p>
 
@@ -689,6 +774,20 @@ export class IebaVistaFuga extends LitElement {
                       )}
                     </div>
 
+                    <div class="m3-segmented" role="group" aria-label="Clase del diferencial">
+                      ${clasesRcd.map(
+                        (cl) => html`
+                          <button
+                            type="button"
+                            aria-pressed=${est.claseDiferencial === cl ? 'true' : 'false'}
+                            @click=${() => vm.fugaVm.actualizar({ claseDiferencial: cl })}
+                          >
+                            Tipo ${cl}
+                          </button>
+                        `,
+                      )}
+                    </div>
+
                     <div
                       class="m3-segmented"
                       role="group"
@@ -711,11 +810,54 @@ export class IebaVistaFuga extends LitElement {
                       </button>
                     </div>
 
+                    ${
+                      est.claseDiferencial !== 'AC'
+                        ? html`
+                            <div
+                              class="m3-segmented"
+                              role="group"
+                              aria-label="Forma de onda de ensayo"
+                            >
+                              ${formasOnda.map(
+                                (fo) => html`
+                                  <button
+                                    type="button"
+                                    aria-pressed=${est.formaOndaEnsayo === fo.id ? 'true' : 'false'}
+                                    @click=${() => vm.fugaVm.actualizar({ formaOndaEnsayo: fo.id })}
+                                  >
+                                    ${fo.label}
+                                  </button>
+                                `,
+                              )}
+                            </div>
+                          `
+                        : null
+                    }
+
+                    <div class="m3-field-group">
+                      <span class="m3-field-label">Botón de prueba mecánica (Test)</span>
+                      <div class="m3-segmented" role="group" aria-label="Botón Test mecánico">
+                        ${opcionesTest.map(
+                          (op) => html`
+                            <button
+                              type="button"
+                              aria-pressed=${est.botonTest === op.id ? 'true' : 'false'}
+                              @click=${() => vm.fugaVm.actualizar({ botonTest: op.id })}
+                            >
+                              ${op.label}
+                            </button>
+                          `,
+                        )}
+                      </div>
+                    </div>
+
                     <div class="m3-field-group">
                       <span class="m3-field-label"
-                        >Prueba de no-disparo a 0,5 × I<sub>Δn</sub></span
+                        >Prueba de no-disparo a
+                        ${formatearNumeroAr(resDif.factorNoDisparo, resDif.factorNoDisparo === 0.35 ? 2 : 1)}
+                        × I<sub>Δn</sub></span
                       >
-                      <div class="m3-segmented" role="group" aria-label="Prueba 0,5 IΔn">
+                      <div class="m3-segmented" role="group" aria-label="Prueba no-disparo">
                         ${opcionesMedioIn.map(
                           (op) => html`
                             <button
@@ -763,11 +905,11 @@ export class IebaVistaFuga extends LitElement {
                         type="button"
                         class="m3-field-btn"
                         @click=${() =>
-                          this.abrirTeclado('Tiempo 5× rápido', 'ms', est.tiempo5xMs, (v) =>
+                          this.abrirTeclado('Tiempo 5× (0°)', 'ms', est.tiempo5xMs, (v) =>
                             vm.fugaVm.actualizar({ tiempo5xMs: Math.max(0, v) }),
                           )}
                       >
-                        <small>5 × I<sub>Δn</sub> (ms)</small>
+                        <small>5 × I<sub>Δn</sub> (0°)</small>
                         <span>
                           ${est.tiempo5xMs !== null ? `${formatearNumeroAr(est.tiempo5xMs, 0)} ms` : 'Cargar'}
                         </span>
@@ -787,6 +929,86 @@ export class IebaVistaFuga extends LitElement {
                         </span>
                       </button>
                     </div>
+
+                    <details class="bloque-extra">
+                      <summary>
+                        Más ensayos del probador (2×, 5× 180°, tensión U<sub>f</sub> /
+                        U<sub>L</sub>) y limpiar
+                      </summary>
+                      <div class="cuerpo-extra">
+                        <div class="m3-segmented" role="group" aria-label="Tensión límite UL">
+                          <button
+                            type="button"
+                            aria-pressed=${est.tensionLimiteContactoV === 24 ? 'true' : 'false'}
+                            @click=${() => vm.fugaVm.actualizar({ tensionLimiteContactoV: 24 })}
+                          >
+                            U<sub>L</sub> = 24 V (húmedo/obra)
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed=${est.tensionLimiteContactoV === 50 ? 'true' : 'false'}
+                            @click=${() => vm.fugaVm.actualizar({ tensionLimiteContactoV: 50 })}
+                          >
+                            U<sub>L</sub> = 50 V (seco)
+                          </button>
+                        </div>
+
+                        <div class="grilla-2">
+                          <button
+                            type="button"
+                            class="m3-field-btn"
+                            @click=${() =>
+                              this.abrirTeclado('Tiempo 2× IΔn', 'ms', est.tiempo2xMs, (v) =>
+                                vm.fugaVm.actualizar({ tiempo2xMs: Math.max(0, v) }),
+                              )}
+                          >
+                            <small>2 × I<sub>Δn</sub> (ms)</small>
+                            <span>
+                              ${est.tiempo2xMs !== null ? `${formatearNumeroAr(est.tiempo2xMs, 0)} ms` : 'Opcional'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            class="m3-field-btn"
+                            @click=${() =>
+                              this.abrirTeclado('Tiempo 5× a 180°', 'ms', est.tiempo5x180Ms, (v) =>
+                                vm.fugaVm.actualizar({ tiempo5x180Ms: Math.max(0, v) }),
+                              )}
+                          >
+                            <small>5 × I<sub>Δn</sub> (180°)</small>
+                            <span>
+                              ${est.tiempo5x180Ms !== null ? `${formatearNumeroAr(est.tiempo5x180Ms, 0)} ms` : 'Opcional'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            class="m3-field-btn"
+                            @click=${() =>
+                              this.abrirTeclado(
+                                'Tensión de contacto Uf medida',
+                                'V',
+                                est.tensionContactoUfV,
+                                (v) => vm.fugaVm.actualizar({ tensionContactoUfV: Math.max(0, v) }),
+                              )}
+                          >
+                            <small>Tensión U<sub>f</sub> medida</small>
+                            <span>
+                              ${est.tensionContactoUfV !== null ? `${formatearNumeroAr(est.tensionContactoUfV, 1)} V` : 'Opcional'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            class="m3-btn m3-btn-outlined"
+                            @click=${() => vm.fugaVm.limpiarEnsayoDiferencial()}
+                          >
+                            Limpiar ensayo
+                          </button>
+                        </div>
+                      </div>
+                    </details>
                   `
           }
 
