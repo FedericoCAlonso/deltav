@@ -166,6 +166,7 @@ export class IebaVistaLazoSimple extends LitElement {
 
       .fila-acciones {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--ieba-touch-gap);
         align-items: center;
       }

@@ -189,6 +189,7 @@ export class IebaVistaCaida extends LitElement {
 
       .fila-acciones {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--ieba-touch-gap);
         align-items: center;
       }
@@ -1152,7 +1153,7 @@ export class IebaVistaCaida extends LitElement {
               class="m3-btn m3-btn-outlined"
               @click=${() => void vm.irATableroDesdeCaida()}
             >
-              Chequear I_z / ITM
+              I_z / ITM
             </button>
             <button
               type="button"
