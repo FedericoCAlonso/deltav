@@ -44,21 +44,28 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: /Lectura medida/ }).click();
     await ingresarConTecladoPropio(page, '0,44');
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Equivale a');
-    // Verificar linealidad R(x) accesible en desplegable
+    // Verificar linealidad R(x) accesible en desplegable y submodo PAT / Lazo Z_s
     await page.getByText('¿Dónde está el empalme flojo? Linealidad R(x) por bocas').click();
     await page.getByRole('button', { name: '+ Agregar boca' }).click();
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Boca 1');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
-    // 3. Fuga / Megóhmetro: probar megóhmetro 500 V con pérdida en Neutro-Tierra
+    await page.getByRole('button', { name: 'PAT / Lazo Z_s' }).click();
+    await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Puesta a tierra R_A (TT)');
+
+    // 3. Fuga / Megóhmetro / Diferencial: probar fondo >1000 MΩ, pérdida en Neutro-Tierra y probador ID
     await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
     await page.getByRole('button', { name: /Megóhmetro/ }).click();
+    await page.getByRole('button', { name: '>1000 MΩ' }).click();
     await page.getByRole('button', { name: /Neutro – Tierra/ }).click();
     await ingresarConTecladoPropio(page, '0,2');
     await expect(page.locator('ieba-vista-fuga')).toContainText(
       'Baja aislación entre Neutro y Tierra',
     );
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
+
+    await page.getByRole('button', { name: 'Diferencial', exact: true }).click();
+    await expect(page.locator('ieba-vista-fuga')).toContainText('Probador ID 30 mA');
 
     // 4. Informe: verificar que los 3 registros quedaron persistidos en IndexedDB incluso tras recargar
     await page.getByRole('button', { name: 'Informe', exact: true }).click();

@@ -39,7 +39,28 @@ import {
   type ResultadoInterpretacion,
 } from '../model/modulos/lazo-caida/interpretacion.js';
 import type { JuegoPuente } from '../model/modulos/lazo-caida/puentes.js';
+import {
+  evaluarLazoDiferencialZs,
+  evaluarPatEsquemaTt,
+  type InstrumentoPatTt,
+  type ResultadoLazoDiferencialZs,
+  type ResultadoPatTt,
+  type SensibilidadTtMa,
+  type TensionLimiteContactoV,
+} from '../model/modulos/lazo-caida/seguridad-lazo-pat.js';
 import { EstadoObservable } from './observable.js';
+
+/**
+ * Submodo principal de la pantalla «Lazo Ω»:
+ * - `sin_tension`: continuidad y resistencia de lazo con circuito desenergizado (IEC 61557-4).
+ * - `pat_zs`: verificación en servicio de Puesta a Tierra en esquema TT y lazo diferencial `Z_s` (IEC 61557-3 / -5).
+ */
+export type SubmodoLazo = 'sin_tension' | 'pat_zs';
+
+/**
+ * Tipo de verificación en servicio dentro del submodo `pat_zs`.
+ */
+export type TipoVerificacionZs = 'pat_tt' | 'diferencial_zs';
 
 /**
  * Punto simple medido a lo largo del recorrido para evaluar linealidad `R(x) = R₀ + m · x`
@@ -57,11 +78,13 @@ export interface PuntoLinealidadSimple {
 }
 
 /**
- * Estado observable de la pantalla directa «Lazo Ω» (continuidad y resistencia sin tensión).
- * Permite contrastar 1 sola lectura al instante, y opcionalmente desplegar 3 lecturas para
- * separar Fase/Neutro/Tierra o cargar varias bocas para evaluar linealidad `R(x)`.
+ * Estado observable de la pantalla directa «Lazo Ω» (continuidad sin tensión + PAT TT / Lazo `Z_s`).
  */
 export interface EstadoLazoSimpleVm {
+  /** Submodo activo: continuidad sin tensión o seguridad en servicio (`PAT / Z_s`). */
+  readonly submodo: SubmodoLazo;
+  /** Tipo de ensayo en servicio: PAT esquema TT o contraste diferencial `Z_boca - Z_TS`. */
+  readonly tipoVerificacionZs: TipoVerificacionZs;
   /** Monofásico o trifásico. */
   readonly sistema: SistemaElectrico;
   /** Material conductor. */
@@ -118,6 +141,29 @@ export interface EstadoLazoSimpleVm {
   readonly puntosLinealidad: readonly PuntoLinealidadSimple[];
   /** Resultado del análisis de linealidad (disponible con ≥ 2 puntos a distancias distintas). */
   readonly linealidad: ResultadoLinealidadRecorrido | null;
+  // --- Estado de seguridad en servicio: PAT TT y Lazo diferencial Z_s ---
+  /** Valor medido de puesta a tierra `R_A` o cota `Z_s(L-PE)` (Ω). */
+  readonly patValorOhm: number;
+  /** Instrumento usado para relevar PAT (`telurimetro_3p` o `lazo_zs_notrip`). */
+  readonly patInstrumento: InstrumentoPatTt;
+  /** Sensibilidad del diferencial en esquema TT (mA). */
+  readonly patSensibilidadMa: SensibilidadTtMa;
+  /** Tensión límite de contacto `U_L` (24 V húmedo/obra o 50 V seco). */
+  readonly patTensionLimiteV: TensionLimiteContactoV;
+  /** Límite local editable de puesta a tierra (Ω, a verificar AEA 90364 / SRT 900/15). */
+  readonly patLimiteLocalOhm: number;
+  /** Indica si el usuario confirmó el límite local de PAT contra AEA 90364 / SRT 900/15. */
+  readonly patLimiteVerificado: boolean;
+  /** Resultado de evaluación PAT en esquema TT. */
+  readonly resultadoPatTt: ResultadoPatTt;
+  /** Impedancia de lazo medida en el tablero seccional `Z_TS` (Ω). */
+  readonly zsTableroOhm: number;
+  /** Impedancia de lazo medida en la boca `Z_boca` (Ω). */
+  readonly zsBocaOhm: number;
+  /** Indica si las lecturas `Z_s` se tomaron en modo No-Trip (mayor incertidumbre). */
+  readonly zsModoNoTrip: boolean;
+  /** Resultado del contraste diferencial `Z_boca - Z_TS`. */
+  readonly resultadoLazoDiferencialZs: ResultadoLazoDiferencialZs;
   /** Entradas consolidadas de transparencia para el panel «Cuentas». */
   readonly transparencia: readonly EntradaTransparencia[];
 }
@@ -125,6 +171,8 @@ export interface EstadoLazoSimpleVm {
 /** Campos editables de la pantalla Lazo Ω. */
 type CamposLazoEditables = Pick<
   EstadoLazoSimpleVm,
+  | 'submodo'
+  | 'tipoVerificacionZs'
   | 'sistema'
   | 'material'
   | 'seccionActivosMm2'
@@ -141,11 +189,20 @@ type CamposLazoEditables = Pick<
   | 'lecturaLPE'
   | 'lecturaNPE'
   | 'puntosLinealidad'
+  | 'patValorOhm'
+  | 'patInstrumento'
+  | 'patSensibilidadMa'
+  | 'patTensionLimiteV'
+  | 'patLimiteLocalOhm'
+  | 'patLimiteVerificado'
+  | 'zsTableroOhm'
+  | 'zsBocaOhm'
+  | 'zsModoNoTrip'
 >;
 
 /**
- * ViewModel simple de Lazo Ω: una lectura en 1 toque, despeje de 3 conductores y
- * linealidad multipunto `R(x)` opcionales y plegados en la misma pantalla.
+ * ViewModel simple de Lazo Ω: continuidad sin tensión (1 lectura, despeje 3 pares, linealidad R(x))
+ * más verificación en servicio de PAT esquema TT y lazo diferencial `Z_s`.
  */
 export class LazoSimpleViewModel {
   /** Almacén observable. */
@@ -170,6 +227,8 @@ export class LazoSimpleViewModel {
     this.obtenerUmbrales = obtenerUmbrales;
 
     const iniciales: CamposLazoEditables = {
+      submodo: 'sin_tension',
+      tipoVerificacionZs: 'pat_tt',
       sistema: 'monofasico',
       material: 'cobre',
       seccionActivosMm2: 2.5,
@@ -186,12 +245,21 @@ export class LazoSimpleViewModel {
       lecturaLPE: null,
       lecturaNPE: null,
       puntosLinealidad: [],
+      patValorOhm: 12,
+      patInstrumento: 'telurimetro_3p',
+      patSensibilidadMa: 30,
+      patTensionLimiteV: 24,
+      patLimiteLocalOhm: 40,
+      patLimiteVerificado: false,
+      zsTableroOhm: 0.45,
+      zsBocaOhm: 0.88,
+      zsModoNoTrip: false,
     };
 
     this.estado = new EstadoObservable<EstadoLazoSimpleVm>(this.recalcular(iniciales));
   }
 
-  /** Recalcula esperado, contraste de lectura única, largo equivalente, despeje y linealidad. */
+  /** Recalcula esperado, contraste sin tensión, despeje, linealidad y seguridad PAT/Z_s. */
   private recalcular(datos: CamposLazoEditables): EstadoLazoSimpleVm {
     const constantes = this.obtenerConstantes(datos.material);
     const instrumento = this.obtenerInstrumento();
@@ -251,7 +319,6 @@ export class LazoSimpleViewModel {
         },
       );
 
-      // Largo equivalente directo desde la resistencia neta del par
       const sA = seccionDeConductor(paramsCircuito, datos.parElegido.a);
       const sB = seccionDeConductor(paramsCircuito, datos.parElegido.b);
       const factorT = centroIntervalo(circuitoEsp.factorTemperatura);
@@ -353,6 +420,37 @@ export class LazoSimpleViewModel {
       }
     }
 
+    // Seguridad en servicio: PAT esquema TT y Lazo diferencial Z_s
+    const resultadoPatTt = evaluarPatEsquemaTt({
+      valorMedidoOhm: datos.patValorOhm,
+      instrumento: datos.patInstrumento,
+      sensibilidadDiferencialMa: datos.patSensibilidadMa,
+      tensionLimiteContactoV: datos.patTensionLimiteV,
+      limiteLocalMaximoOhm: datos.patLimiteLocalOhm > 0 ? datos.patLimiteLocalOhm : null,
+      limiteVerificadoUsuario: datos.patLimiteVerificado,
+    });
+
+    const resultadoLazoDiferencialZs = evaluarLazoDiferencialZs(
+      {
+        zTableroOhm: datos.zsTableroOhm,
+        zBocaOhm: datos.zsBocaOhm,
+        esperadoTramoOhm: esperadoParOhm,
+        tensionFaseV: 220,
+        modoNoTrip: datos.zsModoNoTrip,
+      },
+      umbrales,
+    );
+
+    const transparenciaFinal: readonly EntradaTransparencia[] =
+      datos.submodo === 'pat_zs'
+        ? [
+            datos.tipoVerificacionZs === 'pat_tt'
+              ? resultadoPatTt.transparencia
+              : resultadoLazoDiferencialZs.transparencia,
+            ...circuitoEsp.transparencia,
+          ]
+        : transparencia;
+
     return {
       ...datos,
       esperadoParOhm,
@@ -366,7 +464,9 @@ export class LazoSimpleViewModel {
       simetriaFaseNeutro,
       estimacionLargo,
       linealidad,
-      transparencia,
+      resultadoPatTt,
+      resultadoLazoDiferencialZs,
+      transparencia: transparenciaFinal,
     };
   }
 
@@ -374,6 +474,8 @@ export class LazoSimpleViewModel {
   actualizar(parcial: Partial<CamposLazoEditables>): void {
     this.estado.actualizar((ant) => {
       const base: CamposLazoEditables = {
+        submodo: ant.submodo,
+        tipoVerificacionZs: ant.tipoVerificacionZs,
         sistema: ant.sistema,
         material: ant.material,
         seccionActivosMm2: ant.seccionActivosMm2,
@@ -390,6 +492,15 @@ export class LazoSimpleViewModel {
         lecturaLPE: ant.lecturaLPE,
         lecturaNPE: ant.lecturaNPE,
         puntosLinealidad: ant.puntosLinealidad,
+        patValorOhm: ant.patValorOhm,
+        patInstrumento: ant.patInstrumento,
+        patSensibilidadMa: ant.patSensibilidadMa,
+        patTensionLimiteV: ant.patTensionLimiteV,
+        patLimiteLocalOhm: ant.patLimiteLocalOhm,
+        patLimiteVerificado: ant.patLimiteVerificado,
+        zsTableroOhm: ant.zsTableroOhm,
+        zsBocaOhm: ant.zsBocaOhm,
+        zsModoNoTrip: ant.zsModoNoTrip,
         ...parcial,
       };
       return this.recalcular(base);

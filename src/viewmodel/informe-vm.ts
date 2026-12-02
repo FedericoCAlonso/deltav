@@ -26,10 +26,14 @@ function etiquetaTipo(tipo: TipoEntradaInforme): string {
       return 'Caída de tensión (V/A)';
     case 'lazo_continuidad':
       return 'Lazo / Continuidad (Ω)';
+    case 'pat_lazo_zs':
+      return 'PAT TT / Lazo Z_s (Ω)';
     case 'fuga_pinza':
       return 'Fuga con pinza (mA)';
     case 'megohmetro':
       return 'Aislación megóhmetro (MΩ)';
+    case 'diferencial_id':
+      return 'Ensayo diferencial (ms/mA)';
   }
 }
 

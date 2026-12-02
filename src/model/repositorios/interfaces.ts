@@ -152,7 +152,13 @@ export interface RepositorioAjustes {
 /**
  * Tipo de herramienta desde la cual se guardó un registro en el cuaderno de Obra / Informe.
  */
-export type TipoEntradaInforme = 'caida_tension' | 'lazo_continuidad' | 'fuga_pinza' | 'megohmetro';
+export type TipoEntradaInforme =
+  | 'caida_tension'
+  | 'lazo_continuidad'
+  | 'pat_lazo_zs'
+  | 'fuga_pinza'
+  | 'megohmetro'
+  | 'diferencial_id';
 
 /**
  * Registro limpio de una verificación o cálculo guardado para el informe de una obra.
