@@ -9,6 +9,7 @@ import type {
   AjustesAplicacion,
   EntradaInformeObra,
   ManoDominante,
+  PerfilProfesionalInforme,
   RegistroEvaluacionArco,
   RepositorioAjustes,
   RepositorioEquipamiento,
@@ -18,6 +19,7 @@ import type {
   SesionMedicionGuardada,
   TemaVisual,
 } from '../model/repositorios/interfaces.js';
+import { PERFIL_PROFESIONAL_INICIAL } from '../model/modulos/informe/generador-informe.js';
 import { CaidaViewModel } from './caida-vm.js';
 import { CircuitoViewModel } from './circuito-vm.js';
 import { EquipamientoViewModel } from './equipamiento-vm.js';
@@ -246,7 +248,26 @@ export class AppViewModel {
 
     this.fugaVm = new FugaViewModel();
 
-    this.informeVm = new InformeViewModel(deps.repoInforme ?? crearRepoInformeMemoria(), notificar);
+    this.informeVm = new InformeViewModel(
+      deps.repoInforme ?? crearRepoInformeMemoria(),
+      notificar,
+      {
+        obtenerResumenInstrumento: () => {
+          const inst = this.equipamientoVm.obtenerInstrumentoActivo();
+          return `${inst.nombre} (${inst.tipoConexion === '4_hilos' ? '4 hilos' : '2 hilos'})`;
+        },
+        obtenerResumenTablasAea: () => {
+          const tablas = this.tablasVm.estado.obtener().tablas;
+          if (tablas.length === 0) return 'Tablas AEA 90364: a verificar';
+          const verificadas = tablas.filter((t) => t.estado === 'verificado_usuario').length;
+          return verificadas === tablas.length
+            ? `Todas verificadas por usuario (${verificadas}/${tablas.length})`
+            : `${verificadas}/${tablas.length} verificadas (${tablas.length - verificadas} «a verificar»)`;
+        },
+        obtenerPerfilProfesional: () =>
+          this.estado.obtener().ajustes.perfilProfesional ?? PERFIL_PROFESIONAL_INICIAL,
+      },
+    );
 
     this.medicionVm = new MedicionViewModel(
       () => this.circuitoVm.estado.obtener().parametros,
@@ -272,6 +293,7 @@ export class AppViewModel {
     });
     this.tablasVm.estado.suscribir(() => {
       this.caidaVm.refrescar();
+      this.informeVm.refrescar();
     });
   }
 
@@ -387,6 +409,15 @@ export class AppViewModel {
     const nuevos: AjustesAplicacion = { ...this.estado.obtener().ajustes, ...parcial };
     await this.deps.repoAjustes.guardarAjustes(nuevos);
     this.estado.actualizar((ant) => ({ ...ant, ajustes: nuevos }));
+  }
+
+  /** Actualiza y persiste los datos del profesional, matrícula y calibración para informes. */
+  async actualizarPerfilProfesional(parcial: Partial<PerfilProfesionalInforme>): Promise<void> {
+    const actual = this.estado.obtener().ajustes.perfilProfesional ?? PERFIL_PROFESIONAL_INICIAL;
+    await this.actualizarAjustes({
+      perfilProfesional: { ...actual, ...parcial },
+    });
+    this.informeVm.refrescar();
   }
 
   /** Cambia el tema visual (claro, oscuro o alto contraste para sol directo). */

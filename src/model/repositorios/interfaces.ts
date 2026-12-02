@@ -40,6 +40,23 @@ export interface RegistroEvaluacionArco {
 }
 
 /**
+ * Datos persistentes del profesional, la obra y la calibración del instrumental
+ * para encabezar informes técnicos y borradores de protocolo (AEA 90364 / Res. SRT 900/15).
+ */
+export interface PerfilProfesionalInforme {
+  /** Nombre y apellido o razón social del electricista / responsable técnico. */
+  readonly nombreProfesional: string;
+  /** Matrícula profesional o registro habilitante (COPIME / CIE / municipal). */
+  readonly matricula: string;
+  /** Esquema de conexión a tierra de la instalación analizada. */
+  readonly esquemaConexion: 'TT' | 'TN-S';
+  /** Dirección o ubicación física de la obra actual. */
+  readonly direccionObra: string;
+  /** Resumen del instrumental utilizado y fecha/N° de certificado de calibración. */
+  readonly instrumentalYCalibracion: string;
+}
+
+/**
  * Preferencias persistentes del operador y configuración global de cálculo.
  */
 export interface AjustesAplicacion {
@@ -59,6 +76,8 @@ export interface AjustesAplicacion {
   readonly constantesMaterial: Record<MaterialConductor, ConstantesMaterial>;
   /** Historial local de pruebas de uso del control en arco vs teclado. */
   readonly evaluacionesArco: readonly RegistroEvaluacionArco[];
+  /** Datos opcionales del profesional y calibración para encabezados de informe. */
+  readonly perfilProfesional?: PerfilProfesionalInforme;
 }
 
 /**
@@ -182,6 +201,14 @@ export interface EntradaInformeObra {
   readonly zona: ZonaInterpretacion | null;
   /** Resumen claro del resultado. */
   readonly conclusion: string;
+  /** Norma física o reglamentaria de referencia asociada al cálculo/ensayo (trazabilidad automática). */
+  readonly normaReferencia?: string;
+  /** Instrumento y modo con que se relevó o calculó el registro. */
+  readonly instrumentoUsado?: string;
+  /** Estado de verificación de las tablas AEA 90364 al momento de guardar el registro. */
+  readonly estadoTablasAea?: string;
+  /** Advertencias metrológicas de campo activas al guardar (deriva, cadena aguas arriba, etc.). */
+  readonly advertenciasCampo?: readonly string[];
 }
 
 /**

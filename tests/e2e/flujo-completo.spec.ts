@@ -67,11 +67,15 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: 'Diferencial', exact: true }).click();
     await expect(page.locator('ieba-vista-fuga')).toContainText('Probador ID 30 mA');
 
-    // 4. Informe: verificar que los 3 registros quedaron persistidos en IndexedDB incluso tras recargar
+    // 4. Informe: verificar que los 3 registros quedaron persistidos con trazabilidad y salidas profesionales
     await page.getByRole('button', { name: 'Informe', exact: true }).click();
     await expect(page.locator('ieba-vista-informe')).toContainText('Toma cocina');
     await expect(page.locator('ieba-vista-informe')).toContainText('Línea principal');
     await expect(page.locator('ieba-vista-informe')).toContainText('Circuito tomas');
+    await expect(page.locator('ieba-vista-informe')).toContainText('IEC');
+    await page.getByRole('button', { name: 'SRT 900/15' }).click();
+    await expect(page.getByRole('button', { name: 'PDF / Imprimir' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'CSV' })).toBeVisible();
 
     // Cambiar tema en 1 toque desde Top App Bar y verificar persistencia tras recarga
     await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click();

@@ -369,6 +369,9 @@ export class IebaVistaCaida extends LitElement {
       datosEntrada,
       zona: res.interpretacion?.zona ?? null,
       conclusion,
+      ...(metro && metro.avisosMetrologicos.length > 0
+        ? { advertenciasCampo: metro.avisosMetrologicos }
+        : {}),
     });
   }
 

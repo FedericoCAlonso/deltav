@@ -124,6 +124,21 @@ export class IebaAppShell extends LitElement {
         padding: 14px 16px calc(var(--ieba-nav-height) + 20px);
       }
 
+      @media print {
+        .barra-superior,
+        nav.navegacion,
+        .snackbar,
+        ieba-hoja-inferior,
+        ieba-teclado-numerico {
+          display: none !important;
+        }
+
+        main {
+          max-width: none;
+          padding: 0;
+        }
+      }
+
       /* Navigation Bar Material 3 (< 600 px) */
       nav.navegacion {
         position: fixed;
