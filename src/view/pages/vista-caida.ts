@@ -1149,10 +1149,18 @@ export class IebaVistaCaida extends LitElement {
             </button>
             <button
               type="button"
+              class="m3-btn m3-btn-outlined"
+              @click=${() => void vm.irATableroDesdeCaida()}
+            >
+              Chequear I_z / ITM
+            </button>
+            <button
+              type="button"
               class="m3-btn m3-btn-lg m3-btn-tonal btn-grow"
+              aria-label="Guardar en informe"
               @click=${() => this.guardarEnInforme(est, vm)}
             >
-              ${iconoGuardar()} Guardar en informe
+              ${iconoGuardar()} Guardar
             </button>
           </div>
         </section>

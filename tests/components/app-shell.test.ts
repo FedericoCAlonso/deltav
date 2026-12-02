@@ -25,7 +25,7 @@ describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
 
     expect(elemento.shadowRoot?.textContent).toContain('Calculadora eléctrica IEBA');
     const navBotones = elemento.shadowRoot?.querySelectorAll('nav button');
-    expect(navBotones?.length).toBe(4);
+    expect(navBotones?.length).toBe(5);
 
     // Probar aviso de actualización SW por snackbar
     const aplicar = vi.fn();
@@ -37,7 +37,7 @@ describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
     btnSnack?.click();
     expect(aplicar).toHaveBeenCalledTimes(1);
 
-    // Navegar a Lazo Ω y Fuga / MΩ
+    // Navegar a Lazo Ω, Fuga / MΩ y Tablero
     await vm.navegar('lazo');
     await elemento.updateComplete;
     expect(elemento.shadowRoot?.querySelector('ieba-vista-lazo-simple')).not.toBeNull();
@@ -45,6 +45,10 @@ describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
     await vm.navegar('fuga');
     await elemento.updateComplete;
     expect(elemento.shadowRoot?.querySelector('ieba-vista-fuga')).not.toBeNull();
+
+    await vm.navegar('tablero');
+    await elemento.updateComplete;
+    expect(elemento.shadowRoot?.querySelector('ieba-vista-tablero')).not.toBeNull();
 
     elemento.remove();
     await db.cerrar();

@@ -177,7 +177,8 @@ export type TipoEntradaInforme =
   | 'pat_lazo_zs'
   | 'fuga_pinza'
   | 'megohmetro'
-  | 'diferencial_id';
+  | 'diferencial_id'
+  | 'tablero_protecciones';
 
 /**
  * Registro limpio de una verificación o cálculo guardado para el informe de una obra.

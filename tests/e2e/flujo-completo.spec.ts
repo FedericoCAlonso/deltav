@@ -67,6 +67,14 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: 'Diferencial', exact: true }).click();
     await expect(page.locator('ieba-vista-fuga')).toContainText('Probador ID 30 mA');
 
+    // 3b. Tablero e I_z: verificar coordinación Cable–ITM, Balance / kVAr y Térmica ΔT
+    await page.getByRole('button', { name: 'Tablero', exact: true }).click();
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Coordinación Cable–ITM');
+    await page.getByRole('button', { name: /Balance \/ kVAr/ }).click();
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Balance trifásico');
+    await page.getByRole('button', { name: /Térmica ΔT/ }).click();
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Emisividad');
+
     // 4. Informe: verificar que los 3 registros quedaron persistidos con trazabilidad y salidas profesionales
     await page.getByRole('button', { name: 'Informe', exact: true }).click();
     await expect(page.locator('ieba-vista-informe')).toContainText('Toma cocina');

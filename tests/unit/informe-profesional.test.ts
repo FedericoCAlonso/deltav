@@ -102,7 +102,7 @@ describe('Etapa 3 — Informes profesionales multi-obra, trazabilidad, SRT 900/1
     const srt = generarBorradorSrt900(datos);
     expect(srt).toContain('1. PUESTA A TIERRA (PAT) E IMPEDANCIA DE LAZO (Z_s)');
     expect(srt).toContain('3. ENSAYO DE INTERRUPTORES DIFERENCIALES (ID — ms / mA)');
-    expect(srt).toContain('5. CAÍDA DE TENSIÓN Y DIMENSIONAMIENTO DE CONDUCTORES');
+    expect(srt).toContain('5. CAÍDA DE TENSIÓN, PROTECCIONES Y TABLERO');
     expect(srt).toContain('NO sustituye el Protocolo oficial SRT 900/15');
 
     const csv = generarCsvInforme(datos);

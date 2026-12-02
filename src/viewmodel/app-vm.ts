@@ -30,12 +30,13 @@ import { LazoSimpleViewModel } from './lazo-simple-vm.js';
 import { MedicionViewModel } from './medicion-vm.js';
 import { EstadoObservable } from './observable.js';
 import { TablasViewModel } from './tablas-vm.js';
+import { TableroViewModel } from './tablero-vm.js';
 
 /**
- * Destinos principales de la barra de navegación: 4 herramientas directas de trabajo en obra.
+ * Destinos principales de la barra de navegación: 4 calculadoras directas de obra + Informe.
  * Los ajustes, equipo y tablas viven en una hoja accesible desde la barra superior para no cargar la navegación.
  */
-export type DestinoNavegacion = 'caida' | 'lazo' | 'fuga' | 'informe';
+export type DestinoNavegacion = 'caida' | 'lazo' | 'fuga' | 'tablero' | 'informe';
 
 /**
  * Contrato abstracto de respaldo JSON para mantener el ViewModel desacoplado de IndexedDB.
@@ -144,8 +145,11 @@ export class AppViewModel {
   /** ViewModel directo de Continuidad / Lazo Ω (1 lectura + despeje opcional). */
   readonly lazoSimpleVm: LazoSimpleViewModel;
 
-  /** ViewModel directo de Fuga (pinza mA) y Aislación (megóhmetro MΩ). */
+  /** ViewModel directo de Fuga (pinza mA), Aislación (MΩ) y Diferencial (ms/mA). */
   readonly fugaVm: FugaViewModel;
+
+  /** ViewModel de la 4ª calculadora: Tablero, Ampacidad I_z, ITM/Corto, Balance/kVAr y Térmica. */
+  readonly tableroVm: TableroViewModel;
 
   /** ViewModel del Cuaderno de Obra / Informe. */
   readonly informeVm: InformeViewModel;
@@ -248,6 +252,12 @@ export class AppViewModel {
 
     this.fugaVm = new FugaViewModel();
 
+    this.tableroVm = new TableroViewModel(
+      () =>
+        this.tablasVm.estado.obtener().tablas.find((t) => t.id === 'ampacidades-referencia') ??
+        null,
+    );
+
     this.informeVm = new InformeViewModel(
       deps.repoInforme ?? crearRepoInformeMemoria(),
       notificar,
@@ -293,6 +303,7 @@ export class AppViewModel {
     });
     this.tablasVm.estado.suscribir(() => {
       this.caidaVm.refrescar();
+      this.tableroVm.refrescar();
       this.informeVm.refrescar();
     });
   }
@@ -311,6 +322,7 @@ export class AppViewModel {
     this.evaluacionArcoVm.cargarRegistros(ajustes.evaluacionesArco);
     this.caidaVm.refrescar();
     this.lazoSimpleVm.refrescar();
+    this.tableroVm.refrescar();
     this.medicionVm.recalcular();
 
     this.estado.actualizar((ant) => ({
@@ -342,6 +354,35 @@ export class AppViewModel {
   /** Abre o cierra la hoja modal de Ajustes, Instrumento y Tablas. */
   establecerAjustesAbiertos(abierto: boolean): void {
     this.estado.actualizar((ant) => ({ ...ant, ajustesAbiertos: abierto }));
+  }
+
+  /** Puente contextual de 1 toque: lleva el cable y corriente actuales de Caída ΔV a Tablero e I_z. */
+  async irATableroDesdeCaida(): Promise<void> {
+    const est = this.caidaVm.estado.obtener();
+    this.tableroVm.cargarDesdeCaida({
+      material: est.material,
+      aislamiento: est.aislamiento,
+      seccionMm2: est.seccionMm2,
+      conductoresPorFase: est.conductoresPorFase,
+      corrienteA: est.resultado.corrienteEfectivaA,
+      sector: est.sector,
+    });
+    await this.navegar('tablero');
+  }
+
+  /** Puente contextual de 1 toque: lleva el cable y largo de Lazo Ω a Caída ΔV. */
+  async irACaidaDesdeLazo(): Promise<void> {
+    const est = this.lazoSimpleVm.estado.obtener();
+    this.caidaVm.actualizar({
+      sistema: est.sistema,
+      material: est.material,
+      seccionMm2: est.seccionActivosMm2,
+      largoM: est.largoM,
+      margenLargoM: est.margenLargoM,
+      temperaturaC: est.temperaturaC,
+      sector: est.sector,
+    });
+    await this.navegar('caida');
   }
 
   /** Alterna manualmente el bloqueo de pantalla encendida. */
@@ -442,6 +483,7 @@ export class AppViewModel {
     this.equipamientoVm.recalcularDerivas();
     this.caidaVm.refrescar();
     this.lazoSimpleVm.refrescar();
+    this.tableroVm.refrescar();
     this.medicionVm.recalcular();
   }
 
@@ -458,6 +500,7 @@ export class AppViewModel {
     this.circuitoVm.sincronizarConstantesMaterial();
     this.caidaVm.refrescar();
     this.lazoSimpleVm.refrescar();
+    this.tableroVm.refrescar();
     this.medicionVm.recalcular();
   }
 

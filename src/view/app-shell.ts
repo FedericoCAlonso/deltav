@@ -12,6 +12,7 @@ import {
   iconoLuna,
   iconoMedicion,
   iconoSol,
+  iconoTablero,
 } from './components/iconos.js';
 import './components/hoja-inferior.js';
 import './components/panel-transparencia.js';
@@ -22,6 +23,7 @@ import './pages/vista-equipamiento.js';
 import './pages/vista-fuga.js';
 import './pages/vista-informe.js';
 import './pages/vista-lazo-simple.js';
+import './pages/vista-tablero.js';
 import { RESET_SHADOW_CSS } from './styles/shadow-reset.js';
 
 /**
@@ -150,8 +152,8 @@ export class IebaAppShell extends LitElement {
         background: var(--md-sys-color-surface-container);
         border-top: 1px solid var(--md-sys-color-outline-variant);
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 4px;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 2px;
         z-index: 50;
       }
 
@@ -181,7 +183,7 @@ export class IebaAppShell extends LitElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 64px;
+        width: 52px;
         height: 32px;
         border-radius: var(--md-sys-shape-full);
         transition: background-color var(--md-sys-motion-fast) var(--md-sys-motion-standard);
@@ -435,6 +437,7 @@ export class IebaAppShell extends LitElement {
       { id: 'caida', etiqueta: 'Caída ΔV', icono: iconoCircuito },
       { id: 'lazo', etiqueta: 'Lazo Ω', icono: iconoMedicion },
       { id: 'fuga', etiqueta: 'Fuga / MΩ', icono: iconoFuga },
+      { id: 'tablero', etiqueta: 'Tablero', icono: iconoTablero },
       { id: 'informe', etiqueta: 'Informe', icono: iconoInforme },
     ];
 
@@ -523,7 +526,9 @@ export class IebaAppShell extends LitElement {
                       ></ieba-vista-lazo-simple>`
                     : app.destino === 'fuga'
                       ? html`<ieba-vista-fuga .appVm=${vm} .mano=${mano}></ieba-vista-fuga>`
-                      : html`<ieba-vista-informe .appVm=${vm} .mano=${mano}></ieba-vista-informe>`
+                      : app.destino === 'tablero'
+                        ? html`<ieba-vista-tablero .appVm=${vm} .mano=${mano}></ieba-vista-tablero>`
+                        : html`<ieba-vista-informe .appVm=${vm} .mano=${mano}></ieba-vista-informe>`
             }
           </main>
         </div>

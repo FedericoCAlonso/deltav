@@ -158,3 +158,11 @@ export function iconoEliminar(clase = 'm3-icono-sm'): TemplateResult {
     clase,
   );
 }
+
+/** Ícono de tablero eléctrico / protecciones (módulos DIN). */
+export function iconoTablero(clase = 'm3-icono'): TemplateResult {
+  return crearIcono(
+    'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14H6v-5h5v5zm0-7H6V6h5v4zm7 7h-5v-3h5v3zm0-5h-5V6h5v6z',
+    clase,
+  );
+}

@@ -57,6 +57,8 @@ export function etiquetaTipoEntradaInforme(tipo: TipoEntradaInforme): string {
       return 'Aislación megóhmetro (MΩ)';
     case 'diferencial_id':
       return 'Ensayo de diferencial (ms/mA)';
+    case 'tablero_protecciones':
+      return 'Tablero, ITM, Balance o Térmica';
   }
 }
 
@@ -77,6 +79,8 @@ export function normaPorDefectoParaTipo(tipo: TipoEntradaInforme): string {
       return 'IEC 60364-6 / IEC 61557-2 · AEA 90364-6 (ref. editable)';
     case 'diferencial_id':
       return 'IEC 61008-1 / IEC 61557-6 · AEA 90364 / Res. SRT 900/15';
+    case 'tablero_protecciones':
+      return 'IEC 60364-4-43 / IEC 60898-1 / IEC 60909 / Ref. NFPA 70B · AEA 90364';
   }
 }
 
@@ -221,8 +225,8 @@ export function generarBorradorSrt900(datos: DatosGeneracionInforme): string {
       tipos: ['megohmetro', 'fuga_pinza'],
     },
     {
-      titulo: '5. CAÍDA DE TENSIÓN Y DIMENSIONAMIENTO DE CONDUCTORES',
-      tipos: ['caida_tension'],
+      titulo: '5. CAÍDA DE TENSIÓN, PROTECCIONES Y TABLERO',
+      tipos: ['caida_tension', 'tablero_protecciones'],
     },
   ];
 
