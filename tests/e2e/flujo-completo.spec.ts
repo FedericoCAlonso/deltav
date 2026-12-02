@@ -68,10 +68,8 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
 
     // Cambiar tema en 1 toque desde Top App Bar y verificar persistencia tras recarga
     await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'oscuro');
     await page.reload();
-    const temaTrasRecarga = await page.evaluate(() =>
-      document.documentElement.getAttribute('data-tema'),
-    );
-    expect(temaTrasRecarga).toBe('oscuro');
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'oscuro');
   });
 });
