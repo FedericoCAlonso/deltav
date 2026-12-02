@@ -2,7 +2,10 @@ import { LitElement, css, html, type PropertyDeclarations, type TemplateResult }
 import { formatearNumeroAr, formatearRangoIntervaloAr } from '../../model/core/formato.js';
 import { centroIntervalo } from '../../model/core/intervalo.js';
 import type { EntradaTransparencia } from '../../model/core/tipos.js';
-import type { ModoCaidaTension } from '../../model/modulos/caida-tension/calculo-caida.js';
+import type {
+  ModoCaidaTension,
+  TipoReferenciaAguasArriba,
+} from '../../model/modulos/caida-tension/calculo-caida.js';
 import { SECCIONES_COMERCIALES_IEC_MM2 } from '../../model/modulos/caida-tension/norma-iec60364.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
@@ -20,8 +23,8 @@ import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 /**
  * Pantalla 1: Tensión y Corriente (Caída ΔV — IEC 60364-5-52 / Guía-Anexo-BT 2).
  * Una sola pantalla directa: elegís modo (Calcular / Tablero vs Boca / Misma boca),
- * tocás sección + largo + corriente/potencia (o tensiones medidas) y arriba ves la respuesta
- * y la sección mínima recomendada al instante.
+ * tocás sección + largo + corriente/potencia (o tensiones medidas con control de deriva
+ * y descuento diferencial aguas arriba en TS) y arriba ves la respuesta al instante.
  */
 export class IebaVistaCaida extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -241,6 +244,14 @@ export class IebaVistaCaida extends LitElement {
         accent-color: var(--md-sys-color-primary);
         flex-shrink: 0;
       }
+
+      .fila-limpiar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
     `,
   ];
 
@@ -285,7 +296,7 @@ export class IebaVistaCaida extends LitElement {
   private abrirTeclado(
     etiqueta: string,
     unidad: string,
-    actual: number,
+    actual: number | null,
     alConfirmar: (valor: number) => void,
     permitirNegativo = false,
   ): void {
@@ -294,7 +305,7 @@ export class IebaVistaCaida extends LitElement {
         detail: {
           etiqueta,
           unidad,
-          valorInicial: actual.toString().replace('.', ','),
+          valorInicial: actual !== null ? actual.toString().replace('.', ',') : '',
           permitirNegativo,
           alConfirmar,
         },
@@ -319,6 +330,7 @@ export class IebaVistaCaida extends LitElement {
   private guardarEnInforme(est: EstadoCaidaVm, vm: AppViewModel): void {
     const res = est.resultado;
     const dim = res.dimensionamiento;
+    const metro = res.metrologiaContraste;
     const etiquetaSistema =
       est.sistema === 'trifasico'
         ? `${formatearNumeroAr(est.tensionNominalV, 0)} V Tri`
@@ -329,12 +341,23 @@ export class IebaVistaCaida extends LitElement {
     const seccionTexto = `${est.conductoresPorFase} × ${formatearNumeroAr(est.seccionMm2, est.seccionMm2 % 1 === 0 ? 0 : 1)} mm²`;
     const recomendadaTexto = `${dim.conductoresPorFase} × ${formatearNumeroAr(dim.seccionNormalizadaMm2, dim.seccionNormalizadaMm2 % 1 === 0 ? 0 : 1)} mm²`;
 
+    const prefijoContraste =
+      metro && metro.caidaAguasArribaDescontadaV > 0 && res.caidaMedidaV
+        ? `ΔV tramo ${formatearNumeroAr(centroIntervalo(res.caidaMedidaV), 1)} V (TS ${formatearNumeroAr(metro.caidaAguasArribaDescontadaV, 1)} V desc.)`
+        : res.caidaMedidaV && res.caidaMedidaPorcentaje !== null
+          ? `ΔV medido ${formatearNumeroAr(centroIntervalo(res.caidaMedidaV), 1)} V (${formatearNumeroAr(res.caidaMedidaPorcentaje, 1)} %)`
+          : '';
+
     const valorPrincipal =
       res.caidaMedidaV && res.caidaMedidaPorcentaje !== null
-        ? `ΔV medido ${formatearNumeroAr(centroIntervalo(res.caidaMedidaV), 1)} V (${formatearNumeroAr(res.caidaMedidaPorcentaje, 1)} %) vs esp. ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}`
+        ? `${prefijoContraste} vs esp. ${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}`
         : `ΔU ${formatearNumeroAr(centroIntervalo(res.caidaEsperadaV), 2)} V (${formatearNumeroAr(centroIntervalo(res.caidaEsperadaPorcentaje), 2)} %) · mín. IEC ${recomendadaTexto}`;
 
-    const datosEntrada = `${etiquetaSistema} · ${seccionTexto} ${est.material} (${etiquetaAisl}) · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(res.corrienteEfectivaA, 1)} A · cos φ ${formatearNumeroAr(dim.cosPhiEfectivo, 2)}`;
+    const notaDeriva =
+      metro?.derivaRedV !== null && metro?.derivaRedV !== undefined
+        ? ` · deriva red ${formatearNumeroAr(metro.derivaRedV, 1)} V`
+        : '';
+    const datosEntrada = `${etiquetaSistema} · ${seccionTexto} ${est.material} (${etiquetaAisl}) · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(res.corrienteEfectivaA, 1)} A · cos φ ${formatearNumeroAr(dim.cosPhiEfectivo, 2)}${notaDeriva}`;
     const conclusion =
       res.interpretacion?.resumen ??
       `Sección mín. por caída (≤ ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %): ${recomendadaTexto} (ΔU real ${formatearNumeroAr(dim.verificacionFinal.caidaTotalV, 2)} V / ${formatearNumeroAr(dim.verificacionFinal.caidaPorcentaje, 2)} %). Verificar I_máx, cortocircuito y límites AEA 90364.`;
@@ -357,10 +380,19 @@ export class IebaVistaCaida extends LitElement {
 
     const res = est.resultado;
     const dim = res.dimensionamiento;
+    const metro = res.metrologiaContraste;
     const modos: readonly { readonly id: ModoCaidaTension; readonly label: string }[] = [
       { id: 'calcular', label: 'Calcular' },
       { id: 'tablero_boca', label: 'Tablero vs Boca' },
       { id: 'misma_boca', label: 'Misma boca' },
+    ];
+    const tiposAguasArriba: readonly {
+      readonly id: TipoReferenciaAguasArriba;
+      readonly label: string;
+    }[] = [
+      { id: 'ninguno', label: 'Sin desc.' },
+      { id: 'delta_v_ts', label: 'ΔV en TS' },
+      { id: 'impedancia_ts', label: 'Z_L-N TS' },
     ];
 
     const esContraste = est.modo !== 'calcular';
@@ -383,7 +415,7 @@ export class IebaVistaCaida extends LitElement {
             a.includes('incrementa el número') ||
             a.includes('obligatoriamente el modelo completo'),
         ) ?? null)
-      : null;
+      : (metro?.avisosMetrologicos[0] ?? null);
 
     return html`
       <div class="contenedor">
@@ -391,7 +423,13 @@ export class IebaVistaCaida extends LitElement {
         <section class="hero" aria-label="Resultado de caída de tensión">
           <div class="hero-cabecera">
             <span class="m3-title-small">
-              ${esContraste ? 'Contraste medido vs esperado' : 'Caída de tensión esperada'}
+              ${
+                esContraste
+                  ? metro && metro.caidaAguasArribaDescontadaV > 0
+                    ? 'Contraste diferencial (TS → boca)'
+                    : 'Contraste medido vs esperado'
+                  : 'Caída de tensión esperada'
+              }
             </span>
             ${
               res.interpretacion
@@ -439,10 +477,10 @@ export class IebaVistaCaida extends LitElement {
                       <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong>
                     </span>
                     ${
-                      res.resistenciaAparenteOhm
+                      res.resistenciaAparenteOhm && metro
                         ? html`
                             <span>
-                              R real ≈
+                              ${metro.etiquetaImpedanciaAparente.split(' ')[0]} ≈
                               <strong
                                 >${formatearRangoIntervaloAr(res.resistenciaAparenteOhm, 'Ω')}</strong
                               >
@@ -451,6 +489,25 @@ export class IebaVistaCaida extends LitElement {
                         : null
                     }
                   </div>
+                  ${
+                    metro && metro.caidaAguasArribaDescontadaV > 0
+                      ? html`
+                          <div class="pildora-norma m3-num">
+                            <span>
+                              Aguas arriba (TS):
+                              <strong
+                                >${formatearNumeroAr(metro.caidaAguasArribaDescontadaV, 2)}
+                                V</strong
+                              >
+                            </span>
+                            <span>
+                              Tramo TS → boca:
+                              <strong>${formatearNumeroAr(centroMedV, 2)} V</strong>
+                            </span>
+                          </div>
+                        `
+                      : null
+                  }
                 `
               : html`
                   <div class="m3-num">
@@ -676,6 +733,157 @@ export class IebaVistaCaida extends LitElement {
                   `
             }
           </div>
+
+          ${
+            !esContraste && est.presetsCaidaAea.length > 0
+              ? html`
+                  <div class="chips-fila" role="group" aria-label="Límites AEA cargados por vos">
+                    ${est.presetsCaidaAea.map((p) => {
+                      const activo = Math.abs(p.porcentaje - est.caidaAdmisiblePorcentaje) < 1e-6;
+                      return html`
+                        <button
+                          type="button"
+                          class=${`chip m3-num ${activo ? 'activo' : ''}`}
+                          aria-pressed=${activo ? 'true' : 'false'}
+                          @click=${() =>
+                            vm.caidaVm.actualizar({ caidaAdmisiblePorcentaje: p.porcentaje })}
+                        >
+                          ${activo ? iconoCheck() : null} ${p.etiqueta}:
+                          ${formatearNumeroAr(p.porcentaje, 1)} %
+                          ${p.estadoTabla === 'verificado_usuario' ? '' : '(a verif.)'}
+                        </button>
+                      `;
+                    })}
+                  </div>
+                `
+              : null
+          }
+          ${
+            esContraste
+              ? html`
+                  <details class="afinar">
+                    <summary>
+                      ${
+                        est.modo === 'misma_boca'
+                          ? 'Descontar aguas arriba (TS) y control de deriva de red'
+                          : 'Control de deriva de red (re-chequeo en tablero)'
+                      }
+                    </summary>
+                    <div class="afinar-cuerpo">
+                      ${
+                        est.modo === 'misma_boca'
+                          ? html`
+                              <div
+                                class="m3-segmented"
+                                role="group"
+                                aria-label="Descuento aguas arriba en tablero seccional"
+                              >
+                                ${tiposAguasArriba.map(
+                                  (t) => html`
+                                    <button
+                                      type="button"
+                                      aria-pressed=${est.tipoAguasArriba === t.id ? 'true' : 'false'}
+                                      @click=${() =>
+                                        vm.caidaVm.actualizar({
+                                          tipoAguasArriba: t.id,
+                                          ...(t.id === 'ninguno' ? { valorAguasArriba: null } : {}),
+                                        })}
+                                    >
+                                      ${t.label}
+                                    </button>
+                                  `,
+                                )}
+                              </div>
+                              ${
+                                est.tipoAguasArriba !== 'ninguno'
+                                  ? html`
+                                      <button
+                                        type="button"
+                                        class="m3-field-btn"
+                                        @click=${() =>
+                                          this.abrirTeclado(
+                                            est.tipoAguasArriba === 'delta_v_ts'
+                                              ? 'Caída ΔV medida en el TS'
+                                              : 'Impedancia Z_L-N medida en el TS',
+                                            est.tipoAguasArriba === 'delta_v_ts' ? 'V' : 'Ω',
+                                            est.valorAguasArriba,
+                                            (v) =>
+                                              vm.caidaVm.actualizar({
+                                                valorAguasArriba: Math.max(0, v),
+                                              }),
+                                          )}
+                                      >
+                                        <small>
+                                          ${
+                                            est.tipoAguasArriba === 'delta_v_ts'
+                                              ? 'ΔV medida en TS (misma carga)'
+                                              : 'Z_L-N en TS (medidor de lazo)'
+                                          }
+                                        </small>
+                                        <span>
+                                          ${
+                                            est.valorAguasArriba !== null
+                                              ? `${formatearNumeroAr(est.valorAguasArriba, est.tipoAguasArriba === 'delta_v_ts' ? 1 : 2)} ${est.tipoAguasArriba === 'delta_v_ts' ? 'V' : 'Ω'}`
+                                              : 'Tocar para cargar'
+                                          }
+                                        </span>
+                                      </button>
+                                    `
+                                  : null
+                              }
+                            `
+                          : null
+                      }
+
+                      <div class="fila-limpiar">
+                        <button
+                          type="button"
+                          class="m3-field-btn btn-grow"
+                          @click=${() =>
+                            this.abrirTeclado(
+                              est.modo === 'misma_boca'
+                                ? 'V sin carga al terminar (control deriva)'
+                                : 'V tablero al volver (control deriva)',
+                              'V',
+                              est.tensionOrigenDespuesV,
+                              (v) => vm.caidaVm.actualizar({ tensionOrigenDespuesV: v }),
+                            )}
+                        >
+                          <small>
+                            ${
+                              est.modo === 'misma_boca'
+                                ? 'V sin carga después (control deriva)'
+                                : 'V tablero al volver (control deriva)'
+                            }
+                          </small>
+                          <span>
+                            ${
+                              est.tensionOrigenDespuesV !== null
+                                ? `${formatearNumeroAr(est.tensionOrigenDespuesV, 1)} V`
+                                : 'Opcional (recom. ±0,2 V)'
+                            }
+                          </span>
+                        </button>
+                        ${
+                          est.tensionOrigenDespuesV !== null
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="m3-btn m3-btn-text"
+                                  @click=${() =>
+                                    vm.caidaVm.actualizar({ tensionOrigenDespuesV: null })}
+                                >
+                                  Quitar
+                                </button>
+                              `
+                            : null
+                        }
+                      </div>
+                    </div>
+                  </details>
+                `
+              : null
+          }
 
           <details class="afinar">
             <summary>Afinar (Mono/Tri/CC, P/cos φ, Al, paralelo n, térmica)</summary>

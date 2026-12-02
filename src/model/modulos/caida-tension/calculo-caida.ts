@@ -6,6 +6,7 @@ import {
   type Intervalo,
 } from '../../core/intervalo.js';
 import {
+  etiquetaZonaInterpretacion,
   type ConstantesMaterial,
   type EntradaTransparencia,
   type MaterialConductor,
@@ -45,9 +46,29 @@ export type {
  * Modo práctico de uso de la calculadora de Tensión y Corriente en obra.
  * - `calcular`: diseño y dimensionamiento IEC 60364-5-52 / Guía-Anexo-BT 2 sin medición todavía.
  * - `tablero_boca`: contraste midiendo tensión en cabecera y tensión en extremo con carga.
- * - `misma_boca`: contraste estando solo en el extremo (tensión en vacío vs tensión con carga conocida).
+ * - `misma_boca`: contraste estando solo en el extremo (vacío vs carga), con descuento diferencial
+ *   opcional de la caída o impedancia aguas arriba en el tablero seccional.
  */
 export type ModoCaidaTension = 'calcular' | 'tablero_boca' | 'misma_boca';
+
+/**
+ * Forma en que el electricista declara la caída aguas arriba en el tablero seccional (TS)
+ * para aislar el tramo `TS → boca` en modo `misma_boca`.
+ * - `ninguno`: no se descuenta (la medición incluye toda la cadena red → acometida → LP → montante → TS → circuito).
+ * - `delta_v_ts`: se repitió el ensayo vacío vs carga en bornes del TS con la misma corriente (`ΔV_TS` en V).
+ * - `impedancia_ts`: se midió la impedancia de lazo `Z_L-N` en el TS con medidor de lazo (en Ω).
+ */
+export type TipoReferenciaAguasArriba = 'ninguno' | 'delta_v_ts' | 'impedancia_ts';
+
+/**
+ * Referencia opcional medida en el tablero seccional (TS) para restar la cadena aguas arriba.
+ */
+export interface ReferenciaAguasArriba {
+  /** Tipo de dato medido en el TS. */
+  readonly tipo: TipoReferenciaAguasArriba;
+  /** Valor medido: voltios (si `delta_v_ts`) u ohmios (si `impedancia_ts`). */
+  readonly valor: number;
+}
 
 /**
  * Datos de entrada para calcular, dimensionar según IEC 60364-5-52 y contrastar caída de tensión en obra.
@@ -93,10 +114,20 @@ export interface EntradaCaidaTension {
   readonly conductoresSeparados?: boolean;
   /** Afinación térmica opcional (θ₀ e I_máx con factores de corrección aplicados). */
   readonly afinacionTermica?: ParametrosAfinacionTermica;
-  /** Tensión medida en origen (tablero) o en vacío (sin carga), en voltios. */
+  /** Tensión medida en origen (tablero) o en vacío antes de conectar carga, en voltios. */
   readonly tensionOrigenV?: number;
   /** Tensión medida en extremo con carga aplicada, en voltios. */
   readonly tensionExtremoV?: number;
+  /**
+   * Segunda lectura opcional de control de deriva de red (en vacío al apagar la carga,
+   * o re-chequeo en tablero al volver). Permite cuantificar si la red se movió durante la prueba.
+   */
+  readonly tensionOrigenDespuesV?: number;
+  /**
+   * Referencia opcional medida en el tablero seccional (TS) para descontar la caída aguas arriba
+   * en modo `misma_boca` y aislar el circuito `TS → boca`.
+   */
+  readonly referenciaAguasArriba?: ReferenciaAguasArriba;
   /** Incertidumbre estimada del voltímetro al medir diferencia de tensión (en V, por defecto 0,4 V). */
   readonly incertidumbreVoltimetroV?: number;
 }
@@ -111,6 +142,28 @@ export interface ComparativaSeccionSiguiente {
   readonly caidaCentralV: number;
   /** Caída central esperada en porcentaje con esa sección. */
   readonly caidaCentralPorcentaje: number;
+}
+
+/**
+ * Desglose metrológico del contraste con tensión en obra (aguas arriba, tramo, deriva e inversión).
+ */
+export interface MetrolgiaContrasteCaida {
+  /** Diferencia bruta `V_origen - V_extremo` (puede ser negativa si la red subió o hubo desvío de neutro). */
+  readonly deltaVBrutaV: number;
+  /** Caída atribuida aguas arriba del TS descontada en modo diferencial (0 si no se ingresó). */
+  readonly caidaAguasArribaDescontadaV: number;
+  /** Indica si el valor contrastado todavía incluye toda la cadena aguas arriba (red/acometida/LP/montante/TS). */
+  readonly incluyeCadenaAguasArriba: boolean;
+  /** Deriva de tensión de red observada `|V_0_después - V_0_antes|` (null si no se midió segundo control). */
+  readonly derivaRedV: number | null;
+  /** Indica si la deriva de red supera 0,5 V y compromete la repetibilidad del ensayo. */
+  readonly derivaRedSignificativa: boolean;
+  /** Indica si `V_extremo > V_origen` (o `ΔV_boca < ΔV_TS` al restar aguas arriba). */
+  readonly inversionTensionDetectada: boolean;
+  /** Etiqueta física honesta para `ΔV / I`: `R aparente` (si `cos φ ≥ 0,98`) o `Z_ef (R·cosφ + X·sinφ)`. */
+  readonly etiquetaImpedanciaAparente: string;
+  /** Advertencias metrológicas específicas del ensayo realizado. */
+  readonly avisosMetrologicos: readonly string[];
 }
 
 /**
@@ -140,12 +193,14 @@ export interface ResultadoCaidaTension {
   readonly dimensionamiento: ResultadoDimensionamientoIec;
   /** Comparativa rápida con el calibre comercial siguiente (null si ya está en el máximo). */
   readonly alternativaSeccionSuperior: ComparativaSeccionSiguiente | null;
-  /** Caída real medida (V_origen - V_extremo) como intervalo, si se ingresaron tensiones. */
+  /** Caída real medida (o neta del tramo tras descontar aguas arriba) como intervalo, si hay tensiones. */
   readonly caidaMedidaV: Intervalo | null;
   /** Caída real medida en porcentaje respecto a V_origen (%). */
   readonly caidaMedidaPorcentaje: number | null;
-  /** Resistencia aparente real deducida de ΔV / I (en Ω), si I > 0. */
+  /** Resistencia o impedancia proyectada aparente deducida de ΔV / I (en Ω), si I > 0 y sin inversión. */
   readonly resistenciaAparenteOhm: Intervalo | null;
+  /** Detalle metrológico del contraste en campo (null en modo solo calcular). */
+  readonly metrologiaContraste: MetrolgiaContrasteCaida | null;
   /** Interpretación honesta en 3 zonas comparando medido vs esperado (null en modo solo calcular). */
   readonly interpretacion: ResultadoInterpretacion | null;
   /** Fórmulas, valores sustituidos y supuestos paso a paso. */
@@ -155,7 +210,8 @@ export interface ResultadoCaidaTension {
 /**
  * Calcula la caída de tensión esperada y la sección mínima reglamentaria según
  * Guía-Anexo-BT 2 y UNE-HD 60364-5-52 (IEC 60364-5-52), y cuando hay tensiones medidas
- * en obra contrasta si la caída y la resistencia aparente responden al cable declarado.
+ * en obra contrasta con rigor metrológico (control de deriva de red, inversión de tensión
+ * y planteo diferencial aguas arriba en TS) si la caída responde al cable declarado.
  * @param entrada Datos del tramo, aislamiento, criterio admisible y mediciones opcionales.
  * @param umbrales Umbrales editables de decisión.
  * @returns Resultado directo listo para mostrar en una sola pantalla.
@@ -376,65 +432,241 @@ export function evaluarEscenarioCaida(
       caidaMedidaV: null,
       caidaMedidaPorcentaje: null,
       resistenciaAparenteOhm: null,
+      metrologiaContraste: null,
       interpretacion: null,
       transparencia: [...dimensionamiento.transparencia, transparenciaSeleccion],
     };
   }
 
-  // Modo contraste en obra (`tablero_boca` o `misma_boca`)
-  const deltaVCentral = Math.max(0, entrada.tensionOrigenV - entrada.tensionExtremoV);
-  const uVolt = entrada.incertidumbreVoltimetroV ?? 0.4;
-  const caidaMedidaV = crearIntervalo(Math.max(0, deltaVCentral - uVolt), deltaVCentral + uVolt);
-  const caidaMedidaPorcentaje = (deltaVCentral / entrada.tensionOrigenV) * 100;
+  // =========================================================================================
+  // MODO CONTRASTE EN OBRA (`tablero_boca` o `misma_boca`) — BLINDAJE METROLÓGICO
+  // =========================================================================================
+  const avisosMetrologicos: string[] = [];
+
+  // 1. Control de deriva de red: V_0 antes vs V_0 después
+  let tensionOrigenEfectiva = entrada.tensionOrigenV;
+  let derivaRedV: number | null = null;
+  let derivaRedSignificativa = false;
+  if (entrada.tensionOrigenDespuesV !== undefined && entrada.tensionOrigenDespuesV > 0) {
+    derivaRedV = Math.abs(entrada.tensionOrigenDespuesV - entrada.tensionOrigenV);
+    tensionOrigenEfectiva = (entrada.tensionOrigenV + entrada.tensionOrigenDespuesV) / 2;
+    if (derivaRedV > 0.5) {
+      derivaRedSignificativa = true;
+      avisosMetrologicos.push(
+        `Deriva de red detectada: V₀ varió ${formatearNumeroAr(derivaRedV, 1)} V entre el inicio y el final (${formatearNumeroAr(entrada.tensionOrigenV, 1)} V → ${formatearNumeroAr(entrada.tensionOrigenDespuesV, 1)} V). Repetí 3 ciclos rápidos sin carga / con carga para descartar ascensores o cargas vecinas.`,
+      );
+    }
+  }
+
+  // 2. Diferencia bruta SIN clamp silencioso a cero
+  const deltaVBrutaV = tensionOrigenEfectiva - entrada.tensionExtremoV;
+
+  // 3. Planteo diferencial aguas arriba en TS (cuando el electricista midió ΔV_TS o Z_TS)
+  const refAguasArriba = entrada.referenciaAguasArriba;
+  let caidaAguasArribaDescontadaV = 0;
+  let incertidumbreAguasArribaV = 0;
+  let descuentoAguasArribaAplicado = false;
+
+  if (
+    entrada.modo === 'misma_boca' &&
+    refAguasArriba &&
+    refAguasArriba.tipo !== 'ninguno' &&
+    Number.isFinite(refAguasArriba.valor) &&
+    refAguasArriba.valor > 0
+  ) {
+    descuentoAguasArribaAplicado = true;
+    if (refAguasArriba.tipo === 'delta_v_ts') {
+      caidaAguasArribaDescontadaV = refAguasArriba.valor;
+      incertidumbreAguasArribaV = entrada.incertidumbreVoltimetroV ?? 0.4;
+    } else if (refAguasArriba.tipo === 'impedancia_ts') {
+      // ΔV_aguas_arriba ≈ Z_L-N(TS) · I (IEC 61557-3 aporta ~15–20 % de incertidumbre operativa en lazo)
+      caidaAguasArribaDescontadaV = refAguasArriba.valor * corrienteEfectivaA;
+      incertidumbreAguasArribaV = Math.max(0.2, caidaAguasArribaDescontadaV * 0.15);
+    }
+  }
+
+  const incluyeCadenaAguasArriba = entrada.modo === 'misma_boca' && !descuentoAguasArribaAplicado;
+  if (incluyeCadenaAguasArriba) {
+    avisosMetrologicos.push(
+      'Medición en una sola boca: este ΔV incluye toda la cadena aguas arriba (red/trafo, acometida, LP, montante, TS y circuito). Para aislar el tramo TS → boca, descontá ΔV o Z_L-N medidos en el tablero seccional.',
+    );
+  }
+
+  // Caída neta atribuible al tramo evaluado
+  const deltaVNetaV = deltaVBrutaV - caidaAguasArribaDescontadaV;
+  const inversionTensionDetectada = deltaVBrutaV < -0.2 || deltaVNetaV < -0.2;
+
+  // Incertidumbre combinada (voltímetro + deriva de red + resta diferencial si aplica)
+  const uVoltBase = entrada.incertidumbreVoltimetroV ?? 0.4;
+  const uDeriva = derivaRedV !== null ? derivaRedV / 2 : 0;
+  const uCombinadaV = Math.hypot(uVoltBase, uDeriva, incertidumbreAguasArribaV);
+
+  const caidaMedidaV = crearIntervalo(deltaVNetaV - uCombinadaV, deltaVNetaV + uCombinadaV);
+  const caidaMedidaPorcentaje = (deltaVNetaV / tensionOrigenEfectiva) * 100;
+
+  const esCargaResistivaPura = entrada.sistema === 'continua' || cosPhiEfectivo >= 0.98;
+  const etiquetaImpedanciaAparente = esCargaResistivaPura
+    ? 'R aparente (ΔV / I)'
+    : 'Z_ef aparente (R·cosφ + X·sinφ)';
+
+  if (!esCargaResistivaPura) {
+    avisosMetrologicos.push(
+      `Con cos φ = ${formatearNumeroAr(cosPhiEfectivo, 2)}, ΔV / I mide impedancia proyectada (R·cosφ + X·sinφ) y no resistencia pura. Para aislar empalmes/contactos usá una carga resistiva (cos φ ≈ 1).`,
+    );
+  }
 
   let resistenciaAparenteOhm: Intervalo | null = null;
-  if (corrienteEfectivaA > 0.2) {
+  if (!inversionTensionDetectada && corrienteEfectivaA > 0.2) {
     // Incertidumbre típica de pinza amperométrica (~2 % de I + 0,05 A)
     const uCorr = corrienteEfectivaA * 0.02 + 0.05;
     const intCorriente = intervaloSimetrico(
       corrienteEfectivaA,
       Math.min(corrienteEfectivaA * 0.5, uCorr),
     );
-    resistenciaAparenteOhm = dividirIntervalos(caidaMedidaV, intCorriente);
+    const caidaPositiva = crearIntervalo(
+      Math.max(0, caidaMedidaV.min),
+      Math.max(0, caidaMedidaV.max),
+    );
+    resistenciaAparenteOhm = dividirIntervalos(caidaPositiva, intCorriente);
   }
 
-  const interpretacionBase = evaluarCompatibilidad(caidaMedidaV, caidaEsperadaV, umbrales, {
-    nombreMagnitud:
-      entrada.modo === 'misma_boca'
-        ? 'Caída medida en la misma boca (vacío vs carga)'
-        : 'Caída medida entre tablero y boca',
-    unidad: 'V',
-    esResistencia: true,
-  });
+  // Interpretación honesta: si hubo inversión (V_extremo > V_origen o ΔV_boca < ΔV_TS),
+  // NUNCA enmascarar como 0 V compatible -> marcar `no_concluyente` con hipótesis físicas concretas
+  let interpretacion: ResultadoInterpretacion;
+  if (inversionTensionDetectada) {
+    avisosMetrologicos.push(
+      deltaVBrutaV < -0.2
+        ? `Tensión más alta en extremo/carga (${formatearNumeroAr(entrada.tensionExtremoV, 1)} V) que en origen/vacío (${formatearNumeroAr(tensionOrigenEfectiva, 1)} V): no se recorta a 0 V porque acusa variación de red, desplazamiento de neutro o inversión de lecturas.`
+        : `La caída descontada en el TS (${formatearNumeroAr(caidaAguasArribaDescontadaV, 2)} V) supera la caída medida en la boca (${formatearNumeroAr(deltaVBrutaV, 2)} V): las dos mediciones no ocurrieron bajo la misma tensión de red o corriente.`,
+    );
+    interpretacion = {
+      zona: 'no_concluyente',
+      etiquetaZona: etiquetaZonaInterpretacion('no_concluyente'),
+      resumen:
+        deltaVBrutaV < -0.2
+          ? `Lectura invertida (ΔV = ${formatearNumeroAr(deltaVBrutaV, 1)} V): la tensión medida con carga/extremo supera a la de origen/vacío.`
+          : `Resta diferencial negativa (ΔV_tramo = ${formatearNumeroAr(deltaVNetaV, 1)} V): la caída aguas arriba ingresada supera la caída medida en la boca.`,
+      esperadoConMargen: caidaEsperadaV,
+      sugerenciaMejora:
+        'Repetir 3 ciclos rápidos sin carga / con carga verificando que V₀ vuelva al mismo valor (±0,2 V) y que la corriente I sea estable.',
+      hipotesis: [
+        {
+          titulo: 'Fluctuación de red o corte de otra carga del edificio durante la medición',
+          explicacion:
+            'Si se apagó un ascensor, bomba o aire acondicionado entre ambas lecturas, la tensión de la montante puede subir 2–5 V y enmascarar la caída real.',
+          siguienteMedicion:
+            'Cargar V₀ después de desconectar la carga para cuantificar la deriva de red y repetir en ciclos rápidos de 5 segundos.',
+        },
+        {
+          titulo: 'Desplazamiento de neutro en montante trifásica',
+          explicacion:
+            'En edificios trifásicos con neutro compartido o flojo, cambios de carga en las otras dos fases pueden elevar la tensión fase-neutro de tu fase.',
+          siguienteMedicion:
+            'Medir las tres tensiones L1-N, L2-N y L3-N en el tablero y verificar si hay asimetría o fluctuación sincronizada.',
+        },
+        {
+          titulo: 'Lecturas V₁ / V₂ intercambiadas o corriente distinta entre TS y boca',
+          explicacion:
+            'Un intercambio al tipear V₁ y V₂ o usar una corriente distinta en el ensayo del tablero invierte el signo de ΔV.',
+          siguienteMedicion:
+            'Confirmar que V₁ corresponde a tablero/vacío y V₂ a boca con carga a la misma corriente I.',
+        },
+      ],
+      transparencia: {
+        titulo: 'Detección de inversión de tensión en contraste de obra',
+        formula: 'ΔV_bruta = V₁ - V₂;  ΔV_tramo = ΔV_bruta - ΔV_aguas_arriba',
+        valoresUsados: [
+          {
+            nombre: 'V₁ (origen/vacío)',
+            valor: `${formatearNumeroAr(tensionOrigenEfectiva, 1)} V`,
+          },
+          {
+            nombre: 'V₂ (extremo/carga)',
+            valor: `${formatearNumeroAr(entrada.tensionExtremoV, 1)} V`,
+          },
+          {
+            nombre: 'ΔV bruta / neta',
+            valor: `${formatearNumeroAr(deltaVBrutaV, 2)} V / ${formatearNumeroAr(deltaVNetaV, 2)} V`,
+          },
+        ],
+        supuestos: [
+          'Nunca se recorta una caída negativa a 0 V para evitar falsos veredictos de compatibilidad.',
+        ],
+      },
+    };
+  } else {
+    const interpretacionBase = evaluarCompatibilidad(caidaMedidaV, caidaEsperadaV, umbrales, {
+      nombreMagnitud: descuentoAguasArribaAplicado
+        ? 'Caída diferencial aislada del tramo TS → boca'
+        : entrada.modo === 'misma_boca'
+          ? 'Caída total medida en la boca (incluye cadena aguas arriba)'
+          : 'Caída medida entre tablero y boca',
+      unidad: 'V',
+      esResistencia: true,
+    });
 
-  // En modo misma_boca aclaramos honestamente que incluye la red/alimentador aguas arriba del tablero
-  const interpretacion: ResultadoInterpretacion =
-    entrada.modo === 'misma_boca' && interpretacionBase.zona === 'claramente_fuera'
-      ? {
-          ...interpretacionBase,
-          hipotesis: [
-            {
-              titulo: 'Aporte del alimentador o acometida aguas arriba del tablero',
-              explicacion:
-                'Al medir vacío vs carga en la misma boca, la caída incluye también la línea principal antes del tablero seccional.',
-              siguienteMedicion:
-                'Repetir la misma prueba de vacío vs carga en bornes del tablero para separar cuánto cae antes y cuánto cae en el circuito.',
-            },
-            ...interpretacionBase.hipotesis,
-          ],
-        }
-      : interpretacionBase;
+    const hipotesisExtra = [];
+    if (derivaRedSignificativa && derivaRedV !== null) {
+      hipotesisExtra.push({
+        titulo: `Deriva de red de ${formatearNumeroAr(derivaRedV, 1)} V durante el ensayo`,
+        explicacion:
+          'La tensión de referencia sin carga cambió entre el inicio y el final, ensanchando la incertidumbre de ΔV.',
+        siguienteMedicion:
+          'Repetir en 3 ciclos cortos (5 s) y descartar la toma si V₀ no repite dentro de ±0,2 V.',
+      });
+    }
+    if (incluyeCadenaAguasArriba && interpretacionBase.zona === 'claramente_fuera') {
+      hipotesisExtra.push({
+        titulo: 'Aporte de la cadena aguas arriba (red, acometida, LP, montante o TS)',
+        explicacion:
+          'Al medir vacío vs carga en una sola boca sin descontar el TS, la caída incluye toda la red hasta la cabecera del circuito.',
+        siguienteMedicion:
+          'Medir ΔV en bornes del TS con la misma carga (o Z_L-N con medidor de lazo en el TS) y cargarlo en «Descontar aguas arriba» para aislar el circuito.',
+      });
+    }
+
+    interpretacion =
+      hipotesisExtra.length > 0
+        ? {
+            ...interpretacionBase,
+            hipotesis: [...hipotesisExtra, ...interpretacionBase.hipotesis],
+          }
+        : interpretacionBase;
+  }
+
+  const metrologiaContraste: MetrolgiaContrasteCaida = {
+    deltaVBrutaV,
+    caidaAguasArribaDescontadaV,
+    incluyeCadenaAguasArriba,
+    derivaRedV,
+    derivaRedSignificativa,
+    inversionTensionDetectada,
+    etiquetaImpedanciaAparente,
+    avisosMetrologicos,
+  };
 
   const transparenciaContraste: EntradaTransparencia = {
-    titulo: 'Contraste de caída de tensión medida bajo carga',
-    formula: 'ΔV_med = V_1 - V_2;  R_aparente = ΔV_med / I_med',
+    titulo: descuentoAguasArribaAplicado
+      ? 'Contraste diferencial de caída de tensión (TS → boca)'
+      : 'Contraste de caída de tensión medida bajo carga',
+    formula: descuentoAguasArribaAplicado
+      ? 'ΔV_tramo = (V_boca,0 - V_boca,c) - ΔV_TS;  Z_ef = ΔV_tramo / I'
+      : 'ΔV_med = V₁ - V₂;  Z_ef = ΔV_med / I',
     valoresUsados: [
       {
         nombre: 'V₁ / V₂',
-        valor: `${formatearNumeroAr(entrada.tensionOrigenV, 1)} V / ${formatearNumeroAr(entrada.tensionExtremoV, 1)} V`,
+        valor: `${formatearNumeroAr(entrada.tensionOrigenV, 1)} V / ${formatearNumeroAr(entrada.tensionExtremoV, 1)} V${entrada.tensionOrigenDespuesV !== undefined ? ` (V₀ después: ${formatearNumeroAr(entrada.tensionOrigenDespuesV, 1)} V)` : ''}`,
       },
+      ...(descuentoAguasArribaAplicado
+        ? [
+            {
+              nombre: 'Aguas arriba descontado (TS)',
+              valor: `${formatearNumeroAr(caidaAguasArribaDescontadaV, 2)} V (±${formatearNumeroAr(incertidumbreAguasArribaV, 2)} V)`,
+            },
+          ]
+        : []),
       {
-        nombre: 'ΔV medida',
+        nombre: descuentoAguasArribaAplicado ? 'ΔV aislada del tramo' : 'ΔV medida',
         valor: `${formatearRangoIntervaloAr(caidaMedidaV, 'V')} (${formatearNumeroAr(caidaMedidaPorcentaje, 2)} %)`,
       },
       {
@@ -442,16 +674,20 @@ export function evaluarEscenarioCaida(
         valor: `${formatearRangoIntervaloAr(caidaEsperadaV, 'V')} (a ${formatearNumeroAr(entrada.temperaturaC, 0)} °C [-3; +5 °C], γ ≈ ${formatearNumeroAr(gammaCentral, 2)} m/(Ω·mm²))`,
       },
       {
-        nombre: 'R aparente (ΔV / I)',
+        nombre: etiquetaImpedanciaAparente,
         valor: resistenciaAparenteOhm
           ? formatearRangoIntervaloAr(resistenciaAparenteOhm, 'Ω')
-          : 'Requiere I > 0,2 A',
+          : inversionTensionDetectada
+            ? 'No aplicable por inversión de lecturas'
+            : 'Requiere I > 0,2 A',
       },
     ],
     supuestos: [
-      entrada.modo === 'misma_boca'
-        ? 'Se asume que la tensión de red no varió por otras cargas externas entre la toma en vacío y con carga.'
-        : 'Ambas tensiones corresponden al mismo estado de carga del circuito.',
+      descuentoAguasArribaAplicado
+        ? 'Se resta la caída/impedancia aguas arriba del TS para aislar únicamente el tramo TS → boca (incluyendo bornes de ITM y tomacorriente).'
+        : entrada.modo === 'misma_boca'
+          ? 'Sin descuento en TS: la lectura incluye red, acometida, LP, montante, TS y circuito.'
+          : 'Ambas tensiones corresponden al mismo estado de carga; conviene verificar que la red no derivó entre la medición en tablero y la boca.',
       'En contraste de campo se usa la temperatura física estimada del cable durante la prueba, no la máxima del aislamiento.',
     ],
   };
@@ -471,6 +707,7 @@ export function evaluarEscenarioCaida(
     caidaMedidaV,
     caidaMedidaPorcentaje,
     resistenciaAparenteOhm,
+    metrologiaContraste,
     interpretacion,
     transparencia: [transparenciaContraste, ...dimensionamiento.transparencia],
   };

@@ -1,7 +1,8 @@
-import { centroIntervalo, type Intervalo } from '../model/core/intervalo.js';
+import { centroIntervalo, semiAnchoIntervalo, type Intervalo } from '../model/core/intervalo.js';
 import {
   etiquetaParConductores,
   type ConstantesMaterial,
+  type EntradaTransparencia,
   type IdConductor,
   type MaterialConductor,
   type ParConductores,
@@ -15,8 +16,14 @@ import {
   seccionDeConductor,
 } from '../model/modulos/lazo-caida/circuito.js';
 import {
+  analizarLinealidadRecorrido,
+  estimarLargoDesdeConductores,
   evaluarRelacionTierraFase,
   evaluarSimetriaFaseNeutro,
+  pendienteEsperadaLazoOhmPorM,
+  type PuntoRecorrido,
+  type ResultadoEstimacionLargo,
+  type ResultadoLinealidadRecorrido,
   type ResultadoRelacionTierraFase,
   type ResultadoSimetriaFaseNeutro,
 } from '../model/modulos/lazo-caida/coherencia.js';
@@ -35,9 +42,24 @@ import type { JuegoPuente } from '../model/modulos/lazo-caida/puentes.js';
 import { EstadoObservable } from './observable.js';
 
 /**
+ * Punto simple medido a lo largo del recorrido para evaluar linealidad `R(x) = R₀ + m · x`
+ * y ubicar empalmes flojos o resistencia de cabecera en tablero.
+ */
+export interface PuntoLinealidadSimple {
+  /** Identificador único del punto. */
+  readonly id: string;
+  /** Etiqueta de obra (p. ej. «Boca 1», «Boca 2»). */
+  readonly etiqueta: string;
+  /** Distancia acumulada estimada desde el tablero (m). */
+  readonly distanciaM: number;
+  /** Lectura cruda medida en ese punto (Ω), antes de descontar puente y cero. */
+  readonly lecturaOhm: number;
+}
+
+/**
  * Estado observable de la pantalla directa «Lazo Ω» (continuidad y resistencia sin tensión).
  * Permite contrastar 1 sola lectura al instante, y opcionalmente desplegar 3 lecturas para
- * separar Fase, Neutro y Tierra en la misma pantalla sin asistentes de pasos.
+ * separar Fase/Neutro/Tierra o cargar varias bocas para evaluar linealidad `R(x)`.
  */
 export interface EstadoLazoSimpleVm {
   /** Monofásico o trifásico. */
@@ -52,7 +74,7 @@ export interface EstadoLazoSimpleVm {
   readonly largoM: number;
   /** Margen de incertidumbre del largo (±m). */
   readonly margenLargoM: number;
-  /** Temperatura ambiente estimada (°C). */
+  /** Temperatura ambiente/cable estimada durante el ensayo (°C). */
   readonly temperaturaC: number;
   /** Par de conductores seleccionado (por ejemplo Línea y Neutro, Línea 1 y Línea 2). */
   readonly parElegido: ParConductores;
@@ -90,6 +112,14 @@ export interface EstadoLazoSimpleVm {
   readonly relacionTierraFase: ResultadoRelacionTierraFase | null;
   /** Control de simetría Fase vs Neutro. */
   readonly simetriaFaseNeutro: ResultadoSimetriaFaseNeutro | null;
+  /** Estimación de largo real despejada independientemente desde Fase y Neutro. */
+  readonly estimacionLargo: ResultadoEstimacionLargo | null;
+  /** Puntos de recorrido cargados para evaluar linealidad `R(x) = R₀ + m · x`. */
+  readonly puntosLinealidad: readonly PuntoLinealidadSimple[];
+  /** Resultado del análisis de linealidad (disponible con ≥ 2 puntos a distancias distintas). */
+  readonly linealidad: ResultadoLinealidadRecorrido | null;
+  /** Entradas consolidadas de transparencia para el panel «Cuentas». */
+  readonly transparencia: readonly EntradaTransparencia[];
 }
 
 /** Campos editables de la pantalla Lazo Ω. */
@@ -110,10 +140,12 @@ type CamposLazoEditables = Pick<
   | 'lecturaLN'
   | 'lecturaLPE'
   | 'lecturaNPE'
+  | 'puntosLinealidad'
 >;
 
 /**
- * ViewModel simple de Lazo Ω: una lectura en 1 toque, despeje de 3 conductores opcional y plegado.
+ * ViewModel simple de Lazo Ω: una lectura en 1 toque, despeje de 3 conductores y
+ * linealidad multipunto `R(x)` opcionales y plegados en la misma pantalla.
  */
 export class LazoSimpleViewModel {
   /** Almacén observable. */
@@ -123,6 +155,7 @@ export class LazoSimpleViewModel {
   private readonly obtenerInstrumento: () => PerfilInstrumento;
   private readonly obtenerPuentes: () => readonly JuegoPuente[];
   private readonly obtenerUmbrales: () => UmbralesDecision;
+  private contadorPuntos = 0;
 
   /** Construye el ViewModel con parámetros iniciales típicos de obra. */
   constructor(
@@ -152,12 +185,13 @@ export class LazoSimpleViewModel {
       lecturaLN: null,
       lecturaLPE: null,
       lecturaNPE: null,
+      puntosLinealidad: [],
     };
 
     this.estado = new EstadoObservable<EstadoLazoSimpleVm>(this.recalcular(iniciales));
   }
 
-  /** Recalcula esperado, contraste de lectura única, largo equivalente y despeje opcional. */
+  /** Recalcula esperado, contraste de lectura única, largo equivalente, despeje y linealidad. */
   private recalcular(datos: CamposLazoEditables): EstadoLazoSimpleVm {
     const constantes = this.obtenerConstantes(datos.material);
     const instrumento = this.obtenerInstrumento();
@@ -188,6 +222,7 @@ export class LazoSimpleViewModel {
     const circuitoEsp = calcularCircuitoEsperado(paramsCircuito);
     const bloque = circuitoEsp.conCorreccionTemperatura;
     const esperadoParOhm = resistenciaEsperadaPar(bloque, datos.parElegido);
+    const transparencia: EntradaTransparencia[] = [...circuitoEsp.transparencia];
 
     let resultadoPar: ResultadoParMedido | null = null;
     let interpretacionPar: ResultadoInterpretacion | null = null;
@@ -202,6 +237,8 @@ export class LazoSimpleViewModel {
         },
         instrumento,
       );
+      transparencia.unshift(resultadoPar.transparencia);
+
       interpretacionPar = evaluarCompatibilidad(
         resultadoPar.intervaloOhm,
         esperadoParOhm,
@@ -229,6 +266,7 @@ export class LazoSimpleViewModel {
     const interpretacionConductores: Partial<Record<IdConductor, ResultadoInterpretacion>> = {};
     let relacionTierraFase: ResultadoRelacionTierraFase | null = null;
     let simetriaFaseNeutro: ResultadoSimetriaFaseNeutro | null = null;
+    let estimacionLargo: ResultadoEstimacionLargo | null = null;
 
     if (datos.lecturaLN !== null && datos.lecturaLPE !== null && datos.lecturaNPE !== null) {
       const idFase: IdConductor = datos.sistema === 'trifasico' ? 'L1' : 'L';
@@ -245,6 +283,7 @@ export class LazoSimpleViewModel {
         instrumento,
       );
       despeje = despejarTriadaConductores(pLN, pLPE, pNPE);
+      transparencia.push(despeje.transparencia);
 
       for (const idCond of despeje.conductores) {
         const resCond = despeje.porConductor[idCond];
@@ -278,6 +317,39 @@ export class LazoSimpleViewModel {
           datos.seccionActivosMm2,
           umbrales,
         );
+        estimacionLargo = estimarLargoDesdeConductores(rF, rN, paramsCircuito, umbrales);
+        transparencia.push(estimacionLargo.transparencia);
+      }
+    }
+
+    // Análisis de linealidad multipunto R(x) = R₀ + m · x
+    let linealidad: ResultadoLinealidadRecorrido | null = null;
+    if (datos.puntosLinealidad.length >= 2) {
+      const distanciasUnicas = new Set(datos.puntosLinealidad.map((p) => p.distanciaM));
+      if (distanciasUnicas.size >= 2) {
+        const sA = seccionDeConductor(paramsCircuito, datos.parElegido.a);
+        const sB = seccionDeConductor(paramsCircuito, datos.parElegido.b);
+        const pendienteEsp = pendienteEsperadaLazoOhmPorM(paramsCircuito, sA, sB);
+
+        const puntosRecorrido: PuntoRecorrido[] = datos.puntosLinealidad.map((p) => {
+          const proc = procesarMedicionPar(
+            { par: datos.parElegido, lecturasOhm: [p.lecturaOhm], puente },
+            instrumento,
+          );
+          const uDist = Math.min(2, p.distanciaM * 0.05);
+          return {
+            id: p.id,
+            etiqueta: p.etiqueta,
+            modoDistancia: 'acumulada',
+            distanciaMinM: Math.max(0, p.distanciaM - uDist),
+            distanciaMaxM: p.distanciaM + uDist,
+            resistenciaOhm: proc.mediaNetaOhm,
+            incertidumbreOhm: semiAnchoIntervalo(proc.intervaloOhm),
+          };
+        });
+
+        linealidad = analizarLinealidadRecorrido(puntosRecorrido, pendienteEsp, umbrales);
+        transparencia.push(linealidad.transparencia);
       }
     }
 
@@ -292,6 +364,9 @@ export class LazoSimpleViewModel {
       interpretacionConductores,
       relacionTierraFase,
       simetriaFaseNeutro,
+      estimacionLargo,
+      linealidad,
+      transparencia,
     };
   }
 
@@ -314,9 +389,46 @@ export class LazoSimpleViewModel {
         lecturaLN: ant.lecturaLN,
         lecturaLPE: ant.lecturaLPE,
         lecturaNPE: ant.lecturaNPE,
+        puntosLinealidad: ant.puntosLinealidad,
         ...parcial,
       };
       return this.recalcular(base);
+    });
+  }
+
+  /** Agrega una boca/punto al análisis de linealidad `R(x)`. */
+  agregarPuntoLinealidad(distanciaM?: number, lecturaOhm?: number, etiqueta?: string): void {
+    const ant = this.estado.obtener();
+    this.contadorPuntos += 1;
+    const indice = ant.puntosLinealidad.length + 1;
+    const distSugerida =
+      distanciaM ??
+      (ant.puntosLinealidad.length === 0
+        ? Math.max(5, Math.round(ant.largoM / 3))
+        : (ant.puntosLinealidad.at(-1)?.distanciaM ?? 0) + 10);
+    const lecturaSugerida = lecturaOhm ?? ant.lecturaUnicaOhm ?? 0.25;
+    const nuevo: PuntoLinealidadSimple = {
+      id: `pto-${this.contadorPuntos}`,
+      etiqueta: etiqueta?.trim() || `Boca ${indice}`,
+      distanciaM: Math.max(0.5, distSugerida),
+      lecturaOhm: Math.max(0, lecturaSugerida),
+    };
+    this.actualizar({ puntosLinealidad: [...ant.puntosLinealidad, nuevo] });
+  }
+
+  /** Modifica distancia, lectura o etiqueta de un punto de linealidad existente. */
+  actualizarPuntoLinealidad(id: string, parcial: Partial<Omit<PuntoLinealidadSimple, 'id'>>): void {
+    const actuales = this.estado.obtener().puntosLinealidad;
+    this.actualizar({
+      puntosLinealidad: actuales.map((p) => (p.id === id ? { ...p, ...parcial } : p)),
+    });
+  }
+
+  /** Elimina un punto de la tabla de linealidad `R(x)`. */
+  eliminarPuntoLinealidad(id: string): void {
+    const actuales = this.estado.obtener().puntosLinealidad;
+    this.actualizar({
+      puntosLinealidad: actuales.filter((p) => p.id !== id),
     });
   }
 

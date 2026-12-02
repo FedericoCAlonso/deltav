@@ -10,13 +10,35 @@ import {
   type ResultadoCaidaTension,
   type SistemaCaidaTension,
   type TipoAislamiento,
+  type TipoReferenciaAguasArriba,
 } from '../model/modulos/caida-tension/calculo-caida.js';
 import { REACTANCIA_ESTANDAR_OHM_POR_KM } from '../model/modulos/caida-tension/norma-iec60364.js';
+import type {
+  EstadoVerificacionTabla,
+  TablaNormativaVersionada,
+} from '../model/modulos/lazo-caida/tablas.js';
 import { EstadoObservable } from './observable.js';
 
 /**
+ * Preset de caída admisible proveniente de la tabla editable «Límites de caída de tensión» (AEA 90364).
+ */
+export interface PresetCaidaAea {
+  /** Clave estable de la fila (p. ej. `iluminacion`, `tomacorrientes`). */
+  readonly clave: string;
+  /** Etiqueta legible del tipo de circuito. */
+  readonly etiqueta: string;
+  /** Límite porcentual cargado por el usuario (%). */
+  readonly porcentaje: number;
+  /** Estado de verificación de la tabla (`a_verificar` o `verificado_usuario`). */
+  readonly estadoTabla: EstadoVerificacionTabla;
+  /** Fuente documental declarada en la tabla. */
+  readonly fuenteTabla: string;
+}
+
+/**
  * Estado observable de la calculadora directa de Tensión y Corriente (Caída ΔV).
- * Combina el dimensionamiento normativo IEC 60364-5-52 / Guía-Anexo-BT 2 con el contraste de mediciones en obra.
+ * Combina el dimensionamiento normativo IEC 60364-5-52 / Guía-Anexo-BT 2 con el contraste
+ * diferencial de mediciones en obra (descuento aguas arriba en TS y control de deriva de red).
  */
 export interface EstadoCaidaVm {
   /** Modo de trabajo: diseño normativo, tablero vs boca, o misma boca vacío vs carga. */
@@ -61,15 +83,26 @@ export interface EstadoCaidaVm {
   readonly temperaturaAmbienteAfinacionC: number;
   /** Intensidad máxima admisible total corregida I_máx (A) para afinación térmica. */
   readonly corrienteMaxAdmisibleA: number;
-  /** Tensión medida en tablero o en vacío (V). */
+  /** Tensión medida en tablero o en vacío al inicio de la prueba (V). */
   readonly tensionOrigenV: number;
   /** Tensión medida en la boca con carga aplicada (V). */
   readonly tensionExtremoV: number;
+  /** Segunda lectura opcional en origen/vacío al terminar para detectar deriva de red (V). */
+  readonly tensionOrigenDespuesV: number | null;
+  /** Tipo de referencia medida en el TS para descontar aguas arriba en modo `misma_boca`. */
+  readonly tipoAguasArriba: TipoReferenciaAguasArriba;
+  /** Valor de la referencia aguas arriba en el TS (V si `delta_v_ts`, Ω si `impedancia_ts`). */
+  readonly valorAguasArriba: number | null;
   /** Nombre corto del sector o circuito para guardar en el informe. */
   readonly sector: string;
+  /** Presets de caída admisible cargados por el usuario en Ajustes → Tablas AEA 90364. */
+  readonly presetsCaidaAea: readonly PresetCaidaAea[];
   /** Resultado calculado en tiempo real. */
   readonly resultado: ResultadoCaidaTension;
 }
+
+/** Campos editables internos de CaidaViewModel. */
+type CamposCaidaEditables = Omit<EstadoCaidaVm, 'resultado' | 'presetsCaidaAea'>;
 
 /**
  * ViewModel de la pantalla «Caída ΔV»: sin pasos obligatorios, recalcula en cada toque.
@@ -84,15 +117,20 @@ export class CaidaViewModel {
   /** Proveedor de umbrales editables desde Ajustes. */
   private readonly obtenerUmbrales: () => UmbralesDecision;
 
+  /** Proveedor opcional de la tabla editable de límites de caída de tensión (AEA 90364). */
+  private readonly obtenerTablaLimites: () => TablaNormativaVersionada | null;
+
   /** Construye el ViewModel con valores típicos de obra en CABA/AMBA. */
   constructor(
     obtenerConstantes: (m: MaterialConductor) => ConstantesMaterial,
     obtenerUmbrales: () => UmbralesDecision,
+    obtenerTablaLimites: () => TablaNormativaVersionada | null = () => null,
   ) {
     this.obtenerConstantes = obtenerConstantes;
     this.obtenerUmbrales = obtenerUmbrales;
+    this.obtenerTablaLimites = obtenerTablaLimites;
 
-    const base: Omit<EstadoCaidaVm, 'resultado'> = {
+    const base: CamposCaidaEditables = {
       modo: 'calcular',
       sistema: 'monofasico',
       tensionNominalV: 220,
@@ -116,14 +154,36 @@ export class CaidaViewModel {
       corrienteMaxAdmisibleA: 21,
       tensionOrigenV: 220,
       tensionExtremoV: 215,
+      tensionOrigenDespuesV: null,
+      tipoAguasArriba: 'ninguno',
+      valorAguasArriba: null,
       sector: 'Toma cocina',
     };
 
     this.estado = new EstadoObservable<EstadoCaidaVm>(this.recalcular(base));
   }
 
+  /** Extrae los presets numéricos ya cargados en la tabla editable de límites de caída. */
+  private leerPresetsAea(): readonly PresetCaidaAea[] {
+    const tabla = this.obtenerTablaLimites();
+    if (!tabla) return [];
+    const lista: PresetCaidaAea[] = [];
+    for (const fila of tabla.filas) {
+      if (fila.valor !== null && Number.isFinite(fila.valor) && fila.valor > 0) {
+        lista.push({
+          clave: fila.clave,
+          etiqueta: fila.etiqueta,
+          porcentaje: fila.valor,
+          estadoTabla: tabla.estado,
+          fuenteTabla: tabla.fuente,
+        });
+      }
+    }
+    return lista;
+  }
+
   /** Ejecuta el motor puro y devuelve el nuevo estado inmutable. */
-  private recalcular(datos: Omit<EstadoCaidaVm, 'resultado'>): EstadoCaidaVm {
+  private recalcular(datos: CamposCaidaEditables): EstadoCaidaVm {
     const resultado = evaluarEscenarioCaida(
       {
         modo: datos.modo,
@@ -155,14 +215,25 @@ export class CaidaViewModel {
           : {}),
         tensionOrigenV: datos.tensionOrigenV,
         tensionExtremoV: datos.tensionExtremoV,
+        ...(datos.tensionOrigenDespuesV !== null
+          ? { tensionOrigenDespuesV: datos.tensionOrigenDespuesV }
+          : {}),
+        ...(datos.tipoAguasArriba !== 'ninguno' && datos.valorAguasArriba !== null
+          ? {
+              referenciaAguasArriba: {
+                tipo: datos.tipoAguasArriba,
+                valor: datos.valorAguasArriba,
+              },
+            }
+          : {}),
       },
       this.obtenerUmbrales(),
     );
-    return { ...datos, resultado };
+    return { ...datos, presetsCaidaAea: this.leerPresetsAea(), resultado };
   }
 
   /** Actualiza parcialmente los parámetros y recalcula de inmediato. */
-  actualizar(parcial: Partial<Omit<EstadoCaidaVm, 'resultado'>>): void {
+  actualizar(parcial: Partial<CamposCaidaEditables>): void {
     this.estado.actualizar((ant) =>
       this.recalcular({
         modo: ant.modo,
@@ -188,6 +259,9 @@ export class CaidaViewModel {
         corrienteMaxAdmisibleA: ant.corrienteMaxAdmisibleA,
         tensionOrigenV: ant.tensionOrigenV,
         tensionExtremoV: ant.tensionExtremoV,
+        tensionOrigenDespuesV: ant.tensionOrigenDespuesV,
+        tipoAguasArriba: ant.tipoAguasArriba,
+        valorAguasArriba: ant.valorAguasArriba,
         sector: ant.sector,
         ...parcial,
       }),
@@ -235,7 +309,7 @@ export class CaidaViewModel {
     });
   }
 
-  /** Recalcula ante cambios externos de constantes de material o umbrales. */
+  /** Recalcula ante cambios externos de constantes de material, umbrales o tablas AEA. */
   refrescar(): void {
     this.actualizar({});
   }

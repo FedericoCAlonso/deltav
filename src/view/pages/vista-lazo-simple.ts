@@ -10,13 +10,14 @@ import {
   type EntradaTransparencia,
   type ParConductores,
 } from '../../model/core/tipos.js';
-import { SECCIONES_NORMALIZADAS_MM2 } from '../../model/modulos/lazo-caida/tablas.js';
+import { SECCIONES_COMERCIALES_IEC_MM2 } from '../../model/modulos/caida-tension/norma-iec60364.js';
 import type { ManoDominante } from '../../model/repositorios/interfaces.js';
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoLazoSimpleVm } from '../../viewmodel/lazo-simple-vm.js';
 import {
   iconoAdvertencia,
   iconoCheck,
+  iconoEliminar,
   iconoError,
   iconoGuardar,
   iconoInfo,
@@ -27,8 +28,9 @@ import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 /**
  * Pantalla 2: Lazo / Continuidad (Ω sin tensión).
  * 1 sola pantalla: elegís par + sección + largo + 1 lectura en Ω y al instante ves si condice
- * y a cuántos metros de cable equivale. Solo si hace falta, desplegás las 3 lecturas para
- * separar Fase, Neutro y Tierra.
+ * y a cuántos metros de cable equivale. Opcionalmente desplegás:
+ * - 3 lecturas para separar Fase, Neutro y Tierra (+ relación R_PE/R_F, simetría F–N y largo real),
+ * - Linealidad multipunto R(x) por bocas para localizar empalmes flojos vs resistencia en cabecera.
  */
 export class IebaVistaLazoSimple extends LitElement {
   /** Declaración de propiedades reactivas. */
@@ -84,6 +86,7 @@ export class IebaVistaLazoSimple extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        flex-wrap: wrap;
         padding: 10px 12px;
         border-radius: var(--md-sys-shape-medium);
         background: var(--md-sys-color-surface-container);
@@ -138,6 +141,24 @@ export class IebaVistaLazoSimple extends LitElement {
         border-radius: var(--md-sys-shape-medium);
         background: var(--md-sys-color-surface-container-lowest);
         border: 1px solid var(--md-sys-color-outline-variant);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .fila-punto {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .punto-salto {
+        padding: 8px 10px;
+        border-radius: var(--md-sys-shape-small);
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
+        font-size: var(--md-sys-typescale-body-small-size);
       }
 
       .fila-acciones {
@@ -177,6 +198,17 @@ export class IebaVistaLazoSimple extends LitElement {
         flex-direction: column;
         gap: 10px;
         padding: 6px 0 12px;
+      }
+
+      .lista-hipotesis {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: var(--md-sys-shape-medium);
+        background: var(--md-sys-color-surface-container-low);
+        border: 1px solid var(--md-sys-color-outline-variant);
+        font-size: var(--md-sys-typescale-body-small-size);
       }
     `,
   ];
@@ -224,6 +256,7 @@ export class IebaVistaLazoSimple extends LitElement {
     unidad: string,
     actual: number | null,
     alConfirmar: (valor: number) => void,
+    permitirNegativo = false,
   ): void {
     this.dispatchEvent(
       new CustomEvent('abrir-teclado', {
@@ -231,6 +264,7 @@ export class IebaVistaLazoSimple extends LitElement {
           etiqueta,
           unidad,
           valorInicial: actual !== null ? actual.toString().replace('.', ',') : '',
+          permitirNegativo,
           alConfirmar,
         },
         bubbles: true,
@@ -255,17 +289,21 @@ export class IebaVistaLazoSimple extends LitElement {
     const parLabel = etiquetaParConductores(est.parElegido);
     const valorPrincipal = est.resultadoPar
       ? `${parLabel}: ${formatearCentroMasMenosAr(est.resultadoPar.intervaloOhm, 'Ω')} (esp. ${formatearRangoIntervaloAr(est.esperadoParOhm, 'Ω')})`
-      : `${parLabel} esperado: ${formatearRangoIntervaloAr(est.esperadoParOhm, 'Ω')}`;
-    const datosEntrada = `Activos ${formatearNumeroAr(est.seccionActivosMm2, 1)} mm² · Tierra ${formatearNumeroAr(est.seccionTierraMm2, 1)} mm² · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m`;
+      : est.linealidad
+        ? `Linealidad ${parLabel}: m = ${formatearNumeroAr(est.linealidad.pendienteOhmPorM, 4)} Ω/m · R₀ = ${formatearNumeroAr(est.linealidad.ordenadaOrigenOhm, 3)} Ω · R² = ${formatearNumeroAr(est.linealidad.r2, 3)}`
+        : `${parLabel} esperado: ${formatearRangoIntervaloAr(est.esperadoParOhm, 'Ω')}`;
+    const datosEntrada = `${est.material} · Activos ${formatearNumeroAr(est.seccionActivosMm2, 1)} mm² · Tierra ${formatearNumeroAr(est.seccionTierraMm2, 1)} mm² · ${formatearNumeroAr(est.largoM, 0)} ± ${formatearNumeroAr(est.margenLargoM, 0)} m · ${formatearNumeroAr(est.temperaturaC, 0)} °C`;
     const conclusion =
-      est.interpretacionPar?.resumen ?? 'Cálculo previo a la medición con circuito desenergizado.';
+      est.interpretacionPar?.resumen ??
+      est.linealidad?.resumen ??
+      'Cálculo previo a la medición con circuito desenergizado.';
 
     void vm.informeVm.agregarEntrada({
       sector: est.sector.trim() || parLabel,
       tipo: 'lazo_continuidad',
       valorPrincipal,
       datosEntrada,
-      zona: est.interpretacionPar?.zona ?? null,
+      zona: est.interpretacionPar?.zona ?? est.linealidad?.zona ?? null,
       conclusion,
     });
   }
@@ -390,7 +428,7 @@ export class IebaVistaLazoSimple extends LitElement {
           </div>
 
           <div class="chips-fila" role="group" aria-label="Sección de activos">
-            ${SECCIONES_NORMALIZADAS_MM2.slice(0, 6).map((s) => {
+            ${SECCIONES_COMERCIALES_IEC_MM2.map((s) => {
               const activo = Math.abs(s - est.seccionActivosMm2) < 1e-6;
               return html`
                 <button
@@ -447,13 +485,13 @@ export class IebaVistaLazoSimple extends LitElement {
             </button>
           </div>
 
-          <!-- DESPLEGABLE OPCIONAL: SEPARAR FASE, NEUTRO Y TIERRA SIN ASISTENTE -->
+          <!-- DESPLEGABLE OPCIONAL 1: SEPARAR FASE, NEUTRO Y TIERRA (3 LECTURAS) -->
           <details class="bloque-opcional">
             <summary>¿Dio alto? Separar Fase, Neutro y Tierra (3 lecturas)</summary>
             <div class="cuerpo-opcional">
               <p class="m3-body">
                 Cargá los 3 pares en el mismo circuito desenergizado para despejar qué conductor
-                tiene la resistencia extra:
+                tiene la resistencia extra, verificar simetría F–N y estimar el largo real:
               </p>
               <div class="grilla-3">
                 <button
@@ -513,6 +551,36 @@ export class IebaVistaLazoSimple extends LitElement {
                         })}
                       </div>
                       ${
+                        est.estimacionLargo
+                          ? html`
+                              <div class="pildora m3-num">
+                                <span>
+                                  Largo real (F y N):
+                                  <strong
+                                    >${formatearRangoIntervaloAr(est.estimacionLargo.largoCombinadoM, 'm', 1)}</strong
+                                  >
+                                </span>
+                                <span>
+                                  ${
+                                    est.estimacionLargo.faseYNeutroConsistentes
+                                      ? 'F y N coinciden'
+                                      : 'F y N difieren'
+                                  }
+                                </span>
+                              </div>
+                            `
+                          : null
+                      }
+                      ${
+                        est.simetriaFaseNeutro
+                          ? html`
+                              <ieba-tarjeta-zona
+                                .interpretacion=${est.simetriaFaseNeutro.interpretacion}
+                              ></ieba-tarjeta-zona>
+                            `
+                          : null
+                      }
+                      ${
                         est.relacionTierraFase
                           ? html`
                               <ieba-tarjeta-zona
@@ -527,8 +595,127 @@ export class IebaVistaLazoSimple extends LitElement {
             </div>
           </details>
 
+          <!-- DESPLEGABLE OPCIONAL 2: LINEALIDAD MULTIPUNTO R(x) POR BOCAS -->
           <details class="bloque-opcional">
-            <summary>Afinar (sección de Tierra distinta, puente, trifásico)</summary>
+            <summary>
+              ¿Dónde está el empalme flojo? Linealidad R(x) por bocas
+              ${est.puntosLinealidad.length > 0 ? ` (${est.puntosLinealidad.length})` : ''}
+            </summary>
+            <div class="cuerpo-opcional">
+              <p class="m3-body">
+                Cargá 3 o más bocas del mismo circuito (distancia desde tablero + Ω medidos) para
+                separar resistencia fija en tablero (R₀) de un salto por empalme flojo en una caja.
+              </p>
+
+              ${est.puntosLinealidad.map(
+                (pto) => html`
+                  <div class="fila-punto">
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado(`${pto.etiqueta} — Distancia`, 'm', pto.distanciaM, (v) =>
+                          vm.lazoSimpleVm.actualizarPuntoLinealidad(pto.id, {
+                            distanciaM: Math.max(0.5, v),
+                          }),
+                        )}
+                    >
+                      <small>${pto.etiqueta} (dist.)</small>
+                      <span>${formatearNumeroAr(pto.distanciaM, 1)} m</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="m3-field-btn"
+                      @click=${() =>
+                        this.abrirTeclado(`${pto.etiqueta} — Lectura`, 'Ω', pto.lecturaOhm, (v) =>
+                          vm.lazoSimpleVm.actualizarPuntoLinealidad(pto.id, {
+                            lecturaOhm: Math.max(0, v),
+                          }),
+                        )}
+                    >
+                      <small>Lectura (Ω)</small>
+                      <span>${formatearNumeroAr(pto.lecturaOhm, 3)} Ω</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="m3-btn m3-btn-text"
+                      aria-label=${`Eliminar ${pto.etiqueta}`}
+                      @click=${() => vm.lazoSimpleVm.eliminarPuntoLinealidad(pto.id)}
+                    >
+                      ${iconoEliminar()}
+                    </button>
+                  </div>
+                `,
+              )}
+
+              <div class="fila-acciones">
+                <button
+                  type="button"
+                  class="m3-btn m3-btn-outlined btn-grow"
+                  @click=${() => vm.lazoSimpleVm.agregarPuntoLinealidad()}
+                >
+                  + Agregar boca
+                </button>
+              </div>
+
+              ${
+                est.linealidad
+                  ? html`
+                      <div class="pildora m3-num">
+                        <span>
+                          Pendiente:
+                          <strong
+                            >${formatearNumeroAr(est.linealidad.pendienteOhmPorM, 4)} Ω/m</strong
+                          >
+                        </span>
+                        <span>
+                          R₀ tablero:
+                          <strong
+                            >${formatearNumeroAr(est.linealidad.ordenadaOrigenOhm, 3)} Ω</strong
+                          >
+                        </span>
+                        <span>
+                          R²: <strong>${formatearNumeroAr(est.linealidad.r2, 3)}</strong>
+                        </span>
+                      </div>
+
+                      ${est.linealidad.puntosEvaluados
+                        .filter((pe) => pe.saltoSospechoso)
+                        .map(
+                          (pe) => html`
+                            <div class="punto-salto m3-num" role="status">
+                              Salto anómalo en <strong>${pe.etiqueta}</strong>: residuo
+                              ${formatearNumeroAr(pe.residuoOhm, 3)} Ω respecto a la recta.
+                            </div>
+                          `,
+                        )}
+
+                      <div class="lista-hipotesis">
+                        <div>
+                          <span
+                            class=${`m3-badge ${est.linealidad.zona === 'compatible' ? 'ok' : est.linealidad.zona === 'no_concluyente' ? 'warn' : 'error'}`}
+                          >
+                            ${est.linealidad.etiquetaZona}
+                          </span>
+                        </div>
+                        <p class="m3-body">${est.linealidad.resumen}</p>
+                        ${est.linealidad.hipotesis.map(
+                          (h) => html`
+                            <div>
+                              <strong>${h.titulo}:</strong> ${h.explicacion}
+                              <em>Próxima medición: ${h.siguienteMedicion}</em>
+                            </div>
+                          `,
+                        )}
+                      </div>
+                    `
+                  : null
+              }
+            </div>
+          </details>
+
+          <details class="bloque-opcional">
+            <summary>Afinar (sección de Tierra distinta, temp., Al, puente, trifásico)</summary>
             <div class="cuerpo-opcional">
               <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
                 <button
@@ -544,6 +731,22 @@ export class IebaVistaLazoSimple extends LitElement {
                   @click=${() => vm.lazoSimpleVm.cambiarSistema('trifasico')}
                 >
                   Trifásico
+                </button>
+              </div>
+              <div class="m3-segmented" role="group" aria-label="Material conductor">
+                <button
+                  type="button"
+                  aria-pressed=${est.material === 'cobre' ? 'true' : 'false'}
+                  @click=${() => vm.lazoSimpleVm.actualizar({ material: 'cobre' })}
+                >
+                  Cobre (Cu)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed=${est.material === 'aluminio' ? 'true' : 'false'}
+                  @click=${() => vm.lazoSimpleVm.actualizar({ material: 'aluminio' })}
+                >
+                  Aluminio (Al)
                 </button>
               </div>
               <div class="grilla-2">
@@ -568,6 +771,21 @@ export class IebaVistaLazoSimple extends LitElement {
                 >
                   <small>Margen largo</small>
                   <span>±${formatearNumeroAr(est.margenLargoM, 0)} m</span>
+                </button>
+                <button
+                  type="button"
+                  class="m3-field-btn"
+                  @click=${() =>
+                    this.abrirTeclado(
+                      'Temperatura del cable',
+                      '°C',
+                      est.temperaturaC,
+                      (v) => vm.lazoSimpleVm.actualizar({ temperaturaC: v }),
+                      true,
+                    )}
+                >
+                  <small>Temp. ensayo</small>
+                  <span>${formatearNumeroAr(est.temperaturaC, 0)} °C</span>
                 </button>
               </div>
               <div class="m3-field-group">
@@ -606,23 +824,13 @@ export class IebaVistaLazoSimple extends LitElement {
           </details>
 
           <div class=${`fila-acciones ${this.mano === 'izquierda' ? 'zurda' : ''}`}>
-            ${
-              est.resultadoPar
-                ? html`
-                    <button
-                      type="button"
-                      class="m3-btn m3-btn-text"
-                      @click=${() => {
-                        if (est.resultadoPar) {
-                          this.verTransparencia([est.resultadoPar.transparencia]);
-                        }
-                      }}
-                    >
-                      ${iconoInfo()} Cuentas
-                    </button>
-                  `
-                : null
-            }
+            <button
+              type="button"
+              class="m3-btn m3-btn-text"
+              @click=${() => this.verTransparencia(est.transparencia)}
+            >
+              ${iconoInfo()} Cuentas
+            </button>
             <button
               type="button"
               class="m3-btn m3-btn-lg m3-btn-tonal btn-grow"

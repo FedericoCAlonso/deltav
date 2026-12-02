@@ -228,7 +228,14 @@ export class AppViewModel {
       notificar,
     );
 
-    this.caidaVm = new CaidaViewModel(obtenerConstantes, obtenerUmbrales);
+    this.tablasVm = new TablasViewModel(deps.repoTablas, notificar);
+
+    this.caidaVm = new CaidaViewModel(
+      obtenerConstantes,
+      obtenerUmbrales,
+      () =>
+        this.tablasVm.estado.obtener().tablas.find((t) => t.id === 'limites-caida-tension') ?? null,
+    );
 
     this.lazoSimpleVm = new LazoSimpleViewModel(
       obtenerConstantes,
@@ -249,8 +256,6 @@ export class AppViewModel {
       notificar,
     );
 
-    this.tablasVm = new TablasViewModel(deps.repoTablas, notificar);
-
     this.evaluacionArcoVm = new EvaluacionArcoViewModel(
       async (registro: RegistroEvaluacionArco) => {
         const actuales = this.estado.obtener().ajustes.evaluacionesArco;
@@ -264,6 +269,9 @@ export class AppViewModel {
     this.equipamientoVm.estado.suscribir(() => {
       this.medicionVm.recalcular();
       this.lazoSimpleVm.refrescar();
+    });
+    this.tablasVm.estado.suscribir(() => {
+      this.caidaVm.refrescar();
     });
   }
 

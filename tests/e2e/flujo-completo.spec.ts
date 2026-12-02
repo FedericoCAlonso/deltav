@@ -35,11 +35,19 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await expect(page.locator('ieba-vista-caida')).toContainText('Claramente fuera');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
+    // Verificar aviso honesto de cadena aguas arriba en «Misma boca»
+    await page.getByRole('button', { name: 'Misma boca' }).click();
+    await expect(page.locator('ieba-vista-caida')).toContainText('cadena aguas arriba');
+
     // 2. Lazo Ω: ingresar 1 sola lectura de 0,44 Ω y ver veredicto + largo equivalente en 1 pantalla
     await page.getByRole('button', { name: 'Lazo Ω' }).click();
     await page.getByRole('button', { name: /Lectura medida/ }).click();
     await ingresarConTecladoPropio(page, '0,44');
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Equivale a');
+    // Verificar linealidad R(x) accesible en desplegable
+    await page.getByText('¿Dónde está el empalme flojo? Linealidad R(x) por bocas').click();
+    await page.getByRole('button', { name: '+ Agregar boca' }).click();
+    await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Boca 1');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
     // 3. Fuga / Megóhmetro: probar megóhmetro 500 V con pérdida en Neutro-Tierra
