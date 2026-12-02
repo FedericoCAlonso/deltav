@@ -27,6 +27,15 @@ describe('Componente raíz ieba-app enlazado al AppViewModel', () => {
     const navBotones = elemento.shadowRoot?.querySelectorAll('nav button');
     expect(navBotones?.length).toBe(5);
 
+    // Probar botón de Ayuda contextual en la barra superior
+    const btnAyuda = elemento.shadowRoot?.querySelector<HTMLButtonElement>('.btn-ayuda');
+    expect(btnAyuda).not.toBeNull();
+    btnAyuda?.click();
+    await elemento.updateComplete;
+    expect(elemento.ayudaAbierta).toBe(true);
+    const vistaAyuda = elemento.shadowRoot?.querySelector('ieba-vista-ayuda');
+    expect(vistaAyuda).not.toBeNull();
+
     // Probar aviso de actualización SW por snackbar
     const aplicar = vi.fn();
     elemento.mostrarActualizacionDisponible(aplicar);

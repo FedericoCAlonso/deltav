@@ -5,6 +5,7 @@ import type { AppViewModel, DestinoNavegacion, EstadoAppVm } from '../viewmodel/
 import {
   iconoAjustes,
   iconoAltoContraste,
+  iconoAyuda,
   iconoCerrar,
   iconoCircuito,
   iconoFuga,
@@ -18,6 +19,7 @@ import './components/hoja-inferior.js';
 import './components/panel-transparencia.js';
 import './components/teclado-numerico.js';
 import './pages/vista-ajustes.js';
+import './pages/vista-ayuda.js';
 import './pages/vista-caida.js';
 import './pages/vista-equipamiento.js';
 import './pages/vista-fuga.js';
@@ -52,6 +54,7 @@ export class IebaAppShell extends LitElement {
     teclado: { state: true },
     transparenciaEntradas: { state: true },
     tabAjustes: { state: true },
+    ayudaAbierta: { state: true },
   };
 
   /** Estilos Material 3 fieles a la especificación de navegación adaptativa y snackbar. */
@@ -109,7 +112,25 @@ export class IebaAppShell extends LitElement {
       .acciones-top {
         display: flex;
         align-items: center;
-        gap: 2px;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .btn-ayuda {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: var(--md-sys-shape-full);
+        border: none;
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        font-size: var(--md-sys-typescale-label-large-size);
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
       }
 
       .cuerpo {
@@ -335,6 +356,8 @@ export class IebaAppShell extends LitElement {
   declare transparenciaEntradas: readonly EntradaTransparencia[] | null;
   /** Subpestaña activa dentro de la hoja de Ajustes (general vs instrumento/puentes). */
   declare tabAjustes: 'general' | 'equipo';
+  /** Controla si la hoja modal de Ayuda y guía de uso está visible. */
+  declare ayudaAbierta: boolean;
 
   private cancelarSuscripcion: (() => void) | null = null;
 
@@ -353,6 +376,7 @@ export class IebaAppShell extends LitElement {
     };
     this.transparenciaEntradas = null;
     this.tabAjustes = 'general';
+    this.ayudaAbierta = false;
   }
 
   /** Sincroniza el atributo `data-tema` en el documento raíz. */
@@ -455,15 +479,30 @@ export class IebaAppShell extends LitElement {
         class="marco"
         @abrir-teclado=${this.manejarAbrirTeclado}
         @ver-transparencia=${this.manejarVerTransparencia}
+        @abrir-ayuda=${() => {
+          this.ayudaAbierta = true;
+        }}
       >
         <a class="enlace-salto" href="#contenido-principal">Ir al contenido principal</a>
 
         <header class="barra-superior">
           <div class="titulo-grupo">
             <h1>Calculadora eléctrica IEBA</h1>
-            <span class="subtitulo">Diseño · Verificación · Fallas (offline)</span>
+            <span class="subtitulo">Elegí abajo qué medir · offline</span>
           </div>
           <div class="acciones-top">
+            <button
+              type="button"
+              class="btn-ayuda"
+              aria-label="Ayuda y guía de uso"
+              title="¿Qué hace cada pantalla?"
+              @click=${() => {
+                this.ayudaAbierta = true;
+              }}
+            >
+              ${iconoAyuda('m3-icono-sm')}
+              <span>Ayuda</span>
+            </button>
             <button
               type="button"
               class="m3-icon-btn"
@@ -599,6 +638,23 @@ export class IebaAppShell extends LitElement {
           <ieba-panel-transparencia
             .entradas=${this.transparenciaEntradas ?? []}
           ></ieba-panel-transparencia>
+        </ieba-hoja-inferior>
+
+        <!-- HOJA MODAL DE AYUDA CONTEXTUAL Y GLOSARIO -->
+        <ieba-hoja-inferior
+          .abierta=${this.ayudaAbierta}
+          titulo="Ayuda — Qué hace cada pantalla"
+          @cerrar=${() => {
+            this.ayudaAbierta = false;
+          }}
+        >
+          <ieba-vista-ayuda
+            .destinoActual=${app?.destino ?? 'caida'}
+            @ir-desde-ayuda=${(ev: CustomEvent<{ destino: DestinoNavegacion }>) => {
+              this.ayudaAbierta = false;
+              void vm?.navegar(ev.detail.destino);
+            }}
+          ></ieba-vista-ayuda>
         </ieba-hoja-inferior>
 
         ${

@@ -23,14 +23,23 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
   }) => {
     await page.goto('/');
     await expect(page.getByText('Caída de tensión esperada')).toBeVisible();
-    // Verificar resumen normativo IEC 60364-5-52 visible en 1 pantalla y alternar aislamiento
-    await expect(page.locator('ieba-vista-caida')).toContainText('Mín. IEC');
-    await page.getByRole('button', { name: /Aislamiento/ }).click();
+    // Verificar ayuda contextual accesible en 1 toque y atajo por problema
+    await page.getByRole('button', { name: 'Ayuda y guía de uso' }).click();
+    await expect(page.locator('ieba-vista-ayuda')).toContainText('Estás en: 1. Caída ΔV');
+    await page
+      .getByRole('button', { name: /Salta el disyuntor y quiero saber si es fuga/ })
+      .click();
+    await expect(page.locator('ieba-vista-fuga')).toBeVisible();
+    await page.getByRole('button', { name: 'Caída ΔV' }).click();
+
+    // Verificar resumen normativo IEC 60364-5-52 visible en lenguaje claro y alternar tipo de cable
+    await expect(page.locator('ieba-vista-caida')).toContainText('Cable mínimo sugerido');
+    await page.getByRole('button', { name: /Tipo de cable/ }).click();
     await expect(page.locator('ieba-vista-caida')).toContainText('XLPE 90 °C');
 
     // 1. Caída ΔV: pasar a «Tablero vs Boca», ingresar 220 V y 210 V con 10 A -> fuera de lo esperado
     await page.getByRole('button', { name: 'Tablero vs Boca' }).click();
-    await page.getByRole('button', { name: /V boca/ }).click();
+    await page.getByRole('button', { name: /Tensión boca/ }).click();
     await ingresarConTecladoPropio(page, '210');
     await expect(page.locator('ieba-vista-caida')).toContainText('Claramente fuera');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
@@ -44,16 +53,18 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: /Lectura medida/ }).click();
     await ingresarConTecladoPropio(page, '0,44');
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Equivale a');
-    // Verificar linealidad R(x) accesible en desplegable y submodo PAT / Lazo Z_s
-    await page.getByText('¿Dónde está el empalme flojo? Linealidad R(x) por bocas').click();
+    // Verificar linealidad R(x) accesible en desplegable y submodo Tierra y Lazo
+    await page.getByText('¿Dónde está el empalme flojo? Medir varias bocas').click();
     await page.getByRole('button', { name: '+ Agregar boca' }).click();
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Boca 1');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
-    await page.getByRole('button', { name: 'PAT / Lazo Z_s' }).click();
-    await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Puesta a tierra R_A (TT)');
+    await page.getByRole('button', { name: 'Tierra y Lazo' }).click();
+    await expect(page.locator('ieba-vista-lazo-simple')).toContainText(
+      'Puesta a tierra (Jabalina TT)',
+    );
 
-    // 3. Fuga / Megóhmetro / Diferencial: probar fondo >1000 MΩ, pérdida en Neutro-Tierra y probador ID
+    // 3. Fuga / Megóhmetro / Disyuntor: probar fondo >1000 MΩ, pérdida en Neutro-Tierra y probador ID
     await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
     await page.getByRole('button', { name: /Megóhmetro/ }).click();
     await page.getByRole('button', { name: '>1000 MΩ' }).click();
@@ -64,15 +75,15 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     );
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
-    await page.getByRole('button', { name: 'Diferencial', exact: true }).click();
-    await expect(page.locator('ieba-vista-fuga')).toContainText('Probador ID 30 mA');
+    await page.getByRole('button', { name: 'Disyuntor', exact: true }).click();
+    await expect(page.locator('ieba-vista-fuga')).toContainText('Prueba de disyuntor 30 mA');
 
-    // 3b. Tablero e I_z: verificar coordinación Cable–ITM, Balance / kVAr y Térmica ΔT
+    // 3b. Tablero: verificar Protección Cable y Térmica, Balance / kVAr y Calor (ΔT)
     await page.getByRole('button', { name: 'Tablero', exact: true }).click();
-    await expect(page.locator('ieba-vista-tablero')).toContainText('Coordinación Cable–ITM');
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Protección Cable y Térmica');
     await page.getByRole('button', { name: /Balance \/ kVAr/ }).click();
     await expect(page.locator('ieba-vista-tablero')).toContainText('Balance trifásico');
-    await page.getByRole('button', { name: /Térmica ΔT/ }).click();
+    await page.getByRole('button', { name: /Calor \(ΔT\)/ }).click();
     await expect(page.locator('ieba-vista-tablero')).toContainText('Emisividad');
 
     // 4. Informe: verificar que los 3 registros quedaron persistidos con trazabilidad y salidas profesionales

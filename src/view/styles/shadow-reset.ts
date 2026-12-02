@@ -54,6 +54,17 @@ export const RESET_SHADOW_CSS = css`
     color: var(--md-sys-color-on-surface-variant);
   }
 
+  /* Guía de una sola línea en lenguaje llano explicando qué hace el modo activo */
+  .guia-modo {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--md-sys-shape-small);
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: var(--md-sys-typescale-body-small-size);
+    line-height: 1.4;
+  }
+
   .m3-num {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' 1;

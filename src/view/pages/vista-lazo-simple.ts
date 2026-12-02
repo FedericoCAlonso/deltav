@@ -385,8 +385,8 @@ export class IebaVistaLazoSimple extends LitElement {
             <span class="m3-title-small">
               ${
                 est.patInstrumento === 'telurimetro_3p'
-                  ? 'Puesta a tierra R_A (TT)'
-                  : 'Cota Z_s L–PE (No-Trip)'
+                  ? 'Puesta a tierra (Jabalina TT)'
+                  : 'Lazo a tierra (No-Trip)'
               }
             </span>
             <span
@@ -409,10 +409,10 @@ export class IebaVistaLazoSimple extends LitElement {
 
           <div class="pildora m3-num">
             <span>
-              Límite ef.: <strong>${formatearNumeroAr(r.limiteEfectivoOhm, 1)} Ω</strong>
+              Límite máx.: <strong>${formatearNumeroAr(r.limiteEfectivoOhm, 1)} Ω</strong>
             </span>
             <span>
-              U_c (a ${est.patSensibilidadMa} mA):
+              Tensión contacto (${est.patSensibilidadMa} mA):
               <strong>${formatearRangoIntervaloAr(r.tensionContactoEstimadaV, 'V', 2)}</strong>
             </span>
           </div>
@@ -435,7 +435,7 @@ export class IebaVistaLazoSimple extends LitElement {
     return html`
       <section class="hero" aria-label="Resultado de lazo diferencial Z_s">
         <div class="hero-cabecera">
-          <span class="m3-title-small">Lazo diferencial Z_s (TS → boca)</span>
+          <span class="m3-title-small">Lazo del tramo (Tablero → boca)</span>
           <span
             class=${`m3-badge ${r.interpretacion.zona === 'compatible' ? 'ok' : r.interpretacion.zona === 'no_concluyente' ? 'warn' : 'error'}`}
           >
@@ -459,7 +459,7 @@ export class IebaVistaLazoSimple extends LitElement {
             Esperado tramo: <strong>${formatearRangoIntervaloAr(est.esperadoParOhm, 'Ω')}</strong>
           </span>
           <span>
-            I_k,est boca:
+            Corto estimado boca:
             <strong>≈ ${formatearNumeroAr(r.corrienteFallaPresuntaBocaA, 0)} A</strong>
           </span>
         </div>
@@ -595,9 +595,19 @@ export class IebaVistaLazoSimple extends LitElement {
               aria-pressed=${est.submodo === 'pat_zs' ? 'true' : 'false'}
               @click=${() => vm.lazoSimpleVm.actualizar({ submodo: 'pat_zs' })}
             >
-              ${est.submodo === 'pat_zs' ? iconoCheck() : null} PAT / Lazo Z_s
+              ${est.submodo === 'pat_zs' ? iconoCheck() : null} Tierra y Lazo
             </button>
           </div>
+
+          <p class="guia-modo">
+            ${
+              est.submodo === 'sin_tension'
+                ? 'Con la luz cortada, puenteá la punta del cable, medí en Ω y cargá la lectura para chequear continuidad o empalmes.'
+                : est.tipoVerificacionZs === 'pat_tt'
+                  ? 'Verificá la jabalina de puesta a tierra (esquema TT) para comprobar que no supere la tensión de contacto segura.'
+                  : 'Con medidor de lazo con tensión, cargá el valor en tablero y en boca para aislar solo tu circuito.'
+            }
+          </p>
 
           ${
             est.submodo === 'pat_zs'
@@ -608,7 +618,7 @@ export class IebaVistaLazoSimple extends LitElement {
                       aria-pressed=${est.tipoVerificacionZs === 'pat_tt' ? 'true' : 'false'}
                       @click=${() => vm.lazoSimpleVm.actualizar({ tipoVerificacionZs: 'pat_tt' })}
                     >
-                      PAT Esquema TT (R_A)
+                      Jabalina / Tierra (TT)
                     </button>
                     <button
                       type="button"
@@ -616,7 +626,7 @@ export class IebaVistaLazoSimple extends LitElement {
                       @click=${() =>
                         vm.lazoSimpleVm.actualizar({ tipoVerificacionZs: 'diferencial_zs' })}
                     >
-                      Z_s Tablero vs Boca
+                      Lazo Tablero vs Boca
                     </button>
                   </div>
 
@@ -638,7 +648,7 @@ export class IebaVistaLazoSimple extends LitElement {
                               @click=${() =>
                                 vm.lazoSimpleVm.actualizar({ patInstrumento: 'lazo_zs_notrip' })}
                             >
-                              Lazo Z_s No-Trip
+                              Medidor de lazo (No-Trip)
                             </button>
                           </div>
 
@@ -649,8 +659,8 @@ export class IebaVistaLazoSimple extends LitElement {
                               @click=${() =>
                                 this.abrirTeclado(
                                   est.patInstrumento === 'telurimetro_3p'
-                                    ? 'Resistencia de PAT (R_A)'
-                                    : 'Lazo Z_s (L–PE) No-Trip',
+                                    ? 'Resistencia de la jabalina'
+                                    : 'Lazo a tierra (No-Trip)',
                                   'Ω',
                                   est.patValorOhm,
                                   (v) =>
@@ -658,7 +668,7 @@ export class IebaVistaLazoSimple extends LitElement {
                                 )}
                             >
                               <small>
-                                ${est.patInstrumento === 'telurimetro_3p' ? 'R_A medida' : 'Z_s (L–PE)'}
+                                ${est.patInstrumento === 'telurimetro_3p' ? 'Resistencia jabalina' : 'Lazo a tierra (Ω)'}
                               </small>
                               <span>${formatearNumeroAr(est.patValorOhm, 1)} Ω</span>
                             </button>
@@ -668,7 +678,7 @@ export class IebaVistaLazoSimple extends LitElement {
                               class="m3-field-btn"
                               @click=${() =>
                                 this.abrirTeclado(
-                                  'Límite local PAT (verificar AEA / SRT 900)',
+                                  'Límite máximo de tierra (AEA / SRT 900)',
                                   'Ω',
                                   est.patLimiteLocalOhm,
                                   (v) =>
@@ -679,8 +689,7 @@ export class IebaVistaLazoSimple extends LitElement {
                                 )}
                             >
                               <small>
-                                Límite local
-                                (${est.patLimiteVerificado ? 'verif.' : 'a verif. AEA'})
+                                Límite máx. (${est.patLimiteVerificado ? 'verif.' : 'a verif. AEA'})
                               </small>
                               <span>${formatearNumeroAr(est.patLimiteLocalOhm, 1)} Ω</span>
                             </button>
@@ -689,7 +698,7 @@ export class IebaVistaLazoSimple extends LitElement {
                           <div
                             class="chips-fila"
                             role="group"
-                            aria-label="Sensibilidad diferencial TT"
+                            aria-label="Sensibilidad del disyuntor"
                           >
                             ${sensibilidadesTt.map(
                               (s) => html`
@@ -700,7 +709,7 @@ export class IebaVistaLazoSimple extends LitElement {
                                   @click=${() =>
                                     vm.lazoSimpleVm.actualizar({ patSensibilidadMa: s })}
                                 >
-                                  ${est.patSensibilidadMa === s ? iconoCheck() : null} ID ${s} mA
+                                  ${est.patSensibilidadMa === s ? iconoCheck() : null} ${s} mA
                                 </button>
                               `,
                             )}
@@ -719,7 +728,7 @@ export class IebaVistaLazoSimple extends LitElement {
                                   @click=${() =>
                                     vm.lazoSimpleVm.actualizar({ patTensionLimiteV: u })}
                                 >
-                                  U_L = ${u} V (${u === 24 ? 'húmedo/obra' : 'seco'})
+                                  Máx. ${u} V (${u === 24 ? 'húmedo/obra' : 'seco'})
                                 </button>
                               `,
                             )}
@@ -732,14 +741,14 @@ export class IebaVistaLazoSimple extends LitElement {
                               class="m3-field-btn"
                               @click=${() =>
                                 this.abrirTeclado(
-                                  'Z_s en tablero seccional',
+                                  'Lazo medido en tablero',
                                   'Ω',
                                   est.zsTableroOhm,
                                   (v) =>
                                     vm.lazoSimpleVm.actualizar({ zsTableroOhm: Math.max(0.01, v) }),
                                 )}
                             >
-                              <small>Z_s en tablero (TS)</small>
+                              <small>Lazo en tablero</small>
                               <span>${formatearNumeroAr(est.zsTableroOhm, 2)} Ω</span>
                             </button>
 
@@ -747,15 +756,11 @@ export class IebaVistaLazoSimple extends LitElement {
                               type="button"
                               class="m3-field-btn"
                               @click=${() =>
-                                this.abrirTeclado(
-                                  'Z_s en boca (extremo)',
-                                  'Ω',
-                                  est.zsBocaOhm,
-                                  (v) =>
-                                    vm.lazoSimpleVm.actualizar({ zsBocaOhm: Math.max(0.01, v) }),
+                                this.abrirTeclado('Lazo medido en boca', 'Ω', est.zsBocaOhm, (v) =>
+                                  vm.lazoSimpleVm.actualizar({ zsBocaOhm: Math.max(0.01, v) }),
                                 )}
                             >
-                              <small>Z_s en boca</small>
+                              <small>Lazo en boca</small>
                               <span>${formatearNumeroAr(est.zsBocaOhm, 2)} Ω</span>
                             </button>
                           </div>
@@ -1012,7 +1017,7 @@ export class IebaVistaLazoSimple extends LitElement {
                   <!-- DESPLEGABLE OPCIONAL 2: LINEALIDAD MULTIPUNTO R(x) POR BOCAS -->
                   <details class="bloque-opcional">
                     <summary>
-                      ¿Dónde está el empalme flojo? Linealidad R(x) por bocas
+                      ¿Dónde está el empalme flojo? Medir varias bocas
                       ${est.puntosLinealidad.length > 0 ? ` (${est.puntosLinealidad.length})` : ''}
                     </summary>
                     <div class="cuerpo-opcional">
@@ -1140,9 +1145,7 @@ export class IebaVistaLazoSimple extends LitElement {
                   </details>
 
                   <details class="bloque-opcional">
-                    <summary>
-                      Afinar (sección de Tierra distinta, temp., Al, puente, trifásico)
-                    </summary>
+                    <summary>Opciones avanzadas (tierra distinta, temp., aluminio, puente)</summary>
                     <div class="cuerpo-opcional">
                       <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
                         <button
@@ -1273,7 +1276,7 @@ export class IebaVistaLazoSimple extends LitElement {
               class="m3-btn m3-btn-outlined"
               @click=${() => void vm.irACaidaDesdeLazo()}
             >
-              Ir a ΔV
+              Ver caída
             </button>
             <button
               type="button"

@@ -145,6 +145,7 @@ export class IebaVistaFuga extends LitElement {
 
       .fila-acciones {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--ieba-touch-gap);
         align-items: center;
       }
@@ -360,10 +361,10 @@ export class IebaVistaFuga extends LitElement {
             <span class="m3-title-small">
               ${
                 est.submodo === 'pinza'
-                  ? `Diferencial IΔn = ${est.sensibilidadMa} mA`
+                  ? `Disyuntor de ${est.sensibilidadMa} mA`
                   : est.submodo === 'megohmetro'
-                    ? `Megóhmetro ${est.tensionEnsayoV} V CC`
-                    : `Probador ID ${est.sensibilidadMa} mA (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Tipo S' : 'General'})`
+                    ? `Aislación (${est.tensionEnsayoV} V CC)`
+                    : `Prueba de disyuntor ${est.sensibilidadMa} mA (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Tipo S' : 'General'})`
               }
             </span>
             ${
@@ -450,9 +451,19 @@ export class IebaVistaFuga extends LitElement {
               aria-pressed=${est.submodo === 'diferencial' ? 'true' : 'false'}
               @click=${() => vm.fugaVm.actualizar({ submodo: 'diferencial' })}
             >
-              ${est.submodo === 'diferencial' ? iconoCheck() : null} Diferencial
+              ${est.submodo === 'diferencial' ? iconoCheck() : null} Disyuntor
             </button>
           </div>
+
+          <p class="guia-modo">
+            ${
+              est.submodo === 'pinza'
+                ? 'Con luz prendida, abrazá Fase y Neutro juntos con la pinza de fugas para ver qué tan cerca estás del disparo.'
+                : est.submodo === 'megohmetro'
+                  ? 'Con luz cortada y artefactos/LEDs desconectados, cargá las lecturas en MΩ para ubicar qué cable tiene pérdida.'
+                  : 'Cargá los tiempos del probador de diferenciales: a 0,5× no debe saltar; a 1× y 5× debe cortar dentro del límite.'
+            }
+          </p>
 
           ${
             est.submodo === 'pinza'
@@ -478,14 +489,14 @@ export class IebaVistaFuga extends LitElement {
                       aria-pressed=${est.modoPinza === 'directa' ? 'true' : 'false'}
                       @click=${() => vm.fugaVm.actualizar({ modoPinza: 'directa' })}
                     >
-                      Abrazando L + N
+                      Abrazando Fase + Neutro
                     </button>
                     <button
                       type="button"
                       aria-pressed=${est.modoPinza === 'resta' ? 'true' : 'false'}
                       @click=${() => vm.fugaVm.actualizar({ modoPinza: 'resta' })}
                     >
-                      Restar I_L y I_N
+                      Restar Fase y Neutro
                     </button>
                   </div>
 
@@ -697,7 +708,9 @@ export class IebaVistaFuga extends LitElement {
                     </div>
 
                     <div class="m3-field-group">
-                      <span class="m3-field-label">Prueba de no-disparo a 0,5 × IΔn</span>
+                      <span class="m3-field-label"
+                        >Prueba a mitad de corriente (0,5× — no debe saltar)</span
+                      >
                       <div class="m3-segmented" role="group" aria-label="Prueba 0,5 IΔn">
                         ${opcionesMedioIn.map(
                           (op) => html`
@@ -718,11 +731,11 @@ export class IebaVistaFuga extends LitElement {
                         type="button"
                         class="m3-field-btn"
                         @click=${() =>
-                          this.abrirTeclado('Tiempo 1× IΔn a 0°', 'ms', est.tiempo1x0Ms, (v) =>
+                          this.abrirTeclado('Tiempo 1× a 0°', 'ms', est.tiempo1x0Ms, (v) =>
                             vm.fugaVm.actualizar({ tiempo1x0Ms: Math.max(0, v) }),
                           )}
                       >
-                        <small>1× IΔn (0°)</small>
+                        <small>1× a 0° (ms)</small>
                         <span>
                           ${est.tiempo1x0Ms !== null ? `${formatearNumeroAr(est.tiempo1x0Ms, 0)} ms` : 'Cargar'}
                         </span>
@@ -732,11 +745,11 @@ export class IebaVistaFuga extends LitElement {
                         type="button"
                         class="m3-field-btn"
                         @click=${() =>
-                          this.abrirTeclado('Tiempo 1× IΔn a 180°', 'ms', est.tiempo1x180Ms, (v) =>
+                          this.abrirTeclado('Tiempo 1× a 180°', 'ms', est.tiempo1x180Ms, (v) =>
                             vm.fugaVm.actualizar({ tiempo1x180Ms: Math.max(0, v) }),
                           )}
                       >
-                        <small>1× IΔn (180°)</small>
+                        <small>1× a 180° (ms)</small>
                         <span>
                           ${est.tiempo1x180Ms !== null ? `${formatearNumeroAr(est.tiempo1x180Ms, 0)} ms` : 'Cargar'}
                         </span>
@@ -746,11 +759,11 @@ export class IebaVistaFuga extends LitElement {
                         type="button"
                         class="m3-field-btn"
                         @click=${() =>
-                          this.abrirTeclado('Tiempo 5× IΔn', 'ms', est.tiempo5xMs, (v) =>
+                          this.abrirTeclado('Tiempo 5× rápido', 'ms', est.tiempo5xMs, (v) =>
                             vm.fugaVm.actualizar({ tiempo5xMs: Math.max(0, v) }),
                           )}
                       >
-                        <small>5× IΔn</small>
+                        <small>5× rápido (ms)</small>
                         <span>
                           ${est.tiempo5xMs !== null ? `${formatearNumeroAr(est.tiempo5xMs, 0)} ms` : 'Cargar'}
                         </span>

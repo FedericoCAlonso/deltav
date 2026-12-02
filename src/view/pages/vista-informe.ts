@@ -354,6 +354,10 @@ export class IebaVistaInforme extends LitElement {
 
         <!-- CONTROLES DE OBRA Y EXPORTACIÓN (OCULTOS AL IMPRIMIR) -->
         <section class="m3-card solo-pantalla" aria-label="Gestión de obra y salidas de informe">
+          <p class="guia-modo">
+            Acá se juntan todas las pruebas donde tocaste «Guardar». Elegí el formato y copiá para
+            WhatsApp, imprimí PDF sin internet o bajá Excel (CSV).
+          </p>
           ${
             est.obrasDisponibles.length > 1
               ? html`
@@ -528,9 +532,9 @@ export class IebaVistaInforme extends LitElement {
                 <section class="m3-card-outlined solo-pantalla">
                   <h2 class="m3-title-medium">Todavía no guardaste mediciones en esta obra</h2>
                   <p class="m3-body">
-                    Desde <strong>Caída ΔV</strong>, <strong>Lazo Ω</strong> o
-                    <strong>Fuga / MΩ</strong> tocá «Guardar en informe» para ir armando el listado
-                    con trazabilidad automática de norma e instrumento.
+                    Desde <strong>Caída ΔV</strong>, <strong>Lazo Ω</strong>,
+                    <strong>Fuga / MΩ</strong> o <strong>Tablero</strong> tocá «Guardar» para ir
+                    armando el listado con trazabilidad automática de norma e instrumento.
                   </p>
                 </section>
               `

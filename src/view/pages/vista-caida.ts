@@ -386,10 +386,16 @@ export class IebaVistaCaida extends LitElement {
     const dim = res.dimensionamiento;
     const metro = res.metrologiaContraste;
     const modos: readonly { readonly id: ModoCaidaTension; readonly label: string }[] = [
-      { id: 'calcular', label: 'Calcular' },
+      { id: 'calcular', label: 'Calcular cable' },
       { id: 'tablero_boca', label: 'Tablero vs Boca' },
       { id: 'misma_boca', label: 'Misma boca' },
     ];
+    const guiaModo =
+      est.modo === 'calcular'
+        ? 'Elegí el calibre, los metros y la corriente: arriba ves cuántos voltios se pierden y el cable mínimo sugerido.'
+        : est.modo === 'tablero_boca'
+          ? 'Con la carga prendida, medí la tensión en el tablero y en la boca para ver si coincide con el cable o hay empalme flojo.'
+          : 'En un solo toma: medí sin carga, enchufá una carga conocida y medí de nuevo (abajo podés descontar lo que cae en el tablero).';
     const tiposAguasArriba: readonly {
       readonly id: TipoReferenciaAguasArriba;
       readonly label: string;
@@ -521,28 +527,22 @@ export class IebaVistaCaida extends LitElement {
 
                   <div class="pildora-comparativa m3-num">
                     <span>
-                      En boca:
+                      Llegan a la boca:
                       <strong
                         >${formatearRangoIntervaloAr(res.tensionFinalEstimadaV, 'V', 0)}</strong
                       >
                     </span>
                     <span>
-                      ${
-                        res.caidaReactivaCentralV > 0.005
-                          ? html`ΔU_R ${formatearNumeroAr(res.caidaResistivaCentralV, 2)} V + ΔU_X
-                            ${formatearNumeroAr(res.caidaReactivaCentralV, 2)} V`
-                          : html`Rango:
-                              <strong
-                                >${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong
-                              >`
-                      }
+                      Rango:
+                      <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong>
                     </span>
                   </div>
 
                   <div class="pildora-norma m3-num">
                     <div class="norma-detalle">
                       <span>
-                        Mín. IEC (≤ ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %):
+                        Cable mínimo sugerido (≤
+                        ${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %):
                         <strong
                           >${dim.conductoresPorFase} ×
                           ${formatearNumeroAr(seccionRecMm2, seccionRecMm2 % 1 === 0 ? 0 : 1)}
@@ -550,17 +550,12 @@ export class IebaVistaCaida extends LitElement {
                         >
                       </span>
                       <span class="norma-sub">
-                        γ = ${formatearNumeroAr(dim.conductividadConservadoraMporOhmMm2, 2)}
-                        (${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}) ·
-                        ${
-                          dim.usoModeloCompletoConReactancia
-                            ? `x = ${formatearNumeroAr(dim.reactanciaAplicadaOhmPorKm, 2)} Ω/km`
-                            : 'x = 0'
-                        }
+                        ${est.material === 'cobre' ? 'Cobre' : 'Aluminio'} ·
+                        ${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}
                         ${
                           dim.afinacionTermica?.permiteReducirSeccion
-                            ? ` · Afinada θ = ${formatearNumeroAr(dim.afinacionTermica.temperaturaRealConductorC, 0)} °C`
-                            : ''
+                            ? ` · Afinado a ${formatearNumeroAr(dim.afinacionTermica.temperaturaRealConductorC, 0)} °C`
+                            : ' · Norma IEC 60364-5-52'
                         }
                       </span>
                     </div>
@@ -613,6 +608,8 @@ export class IebaVistaCaida extends LitElement {
             )}
           </div>
 
+          <p class="guia-modo">${guiaModo}</p>
+
           <div class="chips-fila" role="group" aria-label="Sección del cable">
             ${SECCIONES_COMERCIALES_IEC_MM2.map((s) => {
               const activo = Math.abs(s - est.seccionMm2) < 1e-6;
@@ -634,11 +631,11 @@ export class IebaVistaCaida extends LitElement {
               type="button"
               class="m3-field-btn"
               @click=${() =>
-                this.abrirTeclado('Largo simple de la línea', 'm', est.largoM, (v) =>
+                this.abrirTeclado('Largo del cable (ida)', 'm', est.largoM, (v) =>
                   vm.caidaVm.actualizar({ largoM: Math.max(0.5, v) }),
                 )}
             >
-              <small>Largo simple</small>
+              <small>Largo del cable</small>
               <span>${formatearNumeroAr(est.largoM, 0)} m</span>
             </button>
 
@@ -649,11 +646,11 @@ export class IebaVistaCaida extends LitElement {
                       type="button"
                       class="m3-field-btn"
                       @click=${() =>
-                        this.abrirTeclado('Potencia activa', 'W', est.potenciaW, (v) =>
+                        this.abrirTeclado('Potencia de la carga', 'W', est.potenciaW, (v) =>
                           vm.caidaVm.actualizar({ potenciaW: Math.max(0, v) }),
                         )}
                     >
-                      <small>Potencia P</small>
+                      <small>Potencia</small>
                       <span>${formatearNumeroAr(est.potenciaW, 0)} W</span>
                     </button>
                   `
@@ -666,7 +663,7 @@ export class IebaVistaCaida extends LitElement {
                           vm.caidaVm.actualizar({ corrienteA: Math.max(0, v) }),
                         )}
                     >
-                      <small>${esContraste ? 'Corriente (pinza)' : 'Corriente I'}</small>
+                      <small>${esContraste ? 'Corriente (pinza)' : 'Corriente'}</small>
                       <span>${formatearNumeroAr(est.corrienteA, 1)} A</span>
                     </button>
                   `
@@ -685,7 +682,9 @@ export class IebaVistaCaida extends LitElement {
                           (v) => vm.caidaVm.actualizar({ tensionOrigenV: v }),
                         )}
                     >
-                      <small>${est.modo === 'misma_boca' ? 'V sin carga' : 'V tablero'}</small>
+                      <small
+                        >${est.modo === 'misma_boca' ? 'Sin carga (V)' : 'Tensión tablero'}</small
+                      >
                       <span>${formatearNumeroAr(est.tensionOrigenV, 1)} V</span>
                     </button>
 
@@ -700,7 +699,7 @@ export class IebaVistaCaida extends LitElement {
                           (v) => vm.caidaVm.actualizar({ tensionExtremoV: v }),
                         )}
                     >
-                      <small>${est.modo === 'misma_boca' ? 'V con carga' : 'V boca'}</small>
+                      <small>${est.modo === 'misma_boca' ? 'Con carga (V)' : 'Tensión boca'}</small>
                       <span>${formatearNumeroAr(est.tensionExtremoV, 1)} V</span>
                     </button>
                   `
@@ -710,7 +709,7 @@ export class IebaVistaCaida extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Caída admisible (verificar AEA)',
+                          'Caída máxima permitida (AEA)',
                           '%',
                           est.caidaAdmisiblePorcentaje,
                           (v) =>
@@ -719,7 +718,7 @@ export class IebaVistaCaida extends LitElement {
                             }),
                         )}
                     >
-                      <small>ΔU máx. (AEA)</small>
+                      <small>Caída máx. (%)</small>
                       <span>${formatearNumeroAr(est.caidaAdmisiblePorcentaje, 1)} %</span>
                     </button>
 
@@ -731,7 +730,7 @@ export class IebaVistaCaida extends LitElement {
                           aislamiento: est.aislamiento === 'pvc_70' ? 'xlpe_90' : 'pvc_70',
                         })}
                     >
-                      <small>Aislamiento</small>
+                      <small>Tipo de cable</small>
                       <span>${est.aislamiento === 'pvc_70' ? 'PVC 70 °C' : 'XLPE 90 °C'}</span>
                     </button>
                   `
@@ -769,8 +768,8 @@ export class IebaVistaCaida extends LitElement {
                     <summary>
                       ${
                         est.modo === 'misma_boca'
-                          ? 'Descontar aguas arriba (TS) y control de deriva de red'
-                          : 'Control de deriva de red (re-chequeo en tablero)'
+                          ? 'Descontar caída del tablero y controlar si varió la red'
+                          : 'Controlar si varió la tensión de la red'
                       }
                     </summary>
                     <div class="afinar-cuerpo">
@@ -890,7 +889,7 @@ export class IebaVistaCaida extends LitElement {
           }
 
           <details class="afinar">
-            <summary>Afinar (Mono/Tri/CC, P/cos φ, Al, paralelo n, térmica)</summary>
+            <summary>Opciones avanzadas (trifásico, CC, potencia W, aluminio, paralelo)</summary>
             <div class="afinar-cuerpo">
               <div class="m3-segmented" role="group" aria-label="Sistema eléctrico">
                 <button
@@ -1153,7 +1152,7 @@ export class IebaVistaCaida extends LitElement {
               class="m3-btn m3-btn-outlined"
               @click=${() => void vm.irATableroDesdeCaida()}
             >
-              I_z / ITM
+              Ver térmica
             </button>
             <button
               type="button"
