@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../../src/view/components/chips-seccion.js';
 import '../../src/view/components/control-arco.js';
+import '../../src/view/components/panel-transparencia.js';
 import '../../src/view/components/teclado-numerico.js';
+import '../../src/view/pages/vista-ayuda.js';
 import type { IebaControlArco } from '../../src/view/components/control-arco.js';
+import type { IebaPanelTransparencia } from '../../src/view/components/panel-transparencia.js';
 import type { IebaTecladoNumerico } from '../../src/view/components/teclado-numerico.js';
+import type { IebaVistaAyuda } from '../../src/view/pages/vista-ayuda.js';
 
 describe('Componentes táctiles de una sola mano (teclado numérico y control en arco)', () => {
   it('teclado numérico parsea coma decimal es-AR y emite el número al confirmar', async () => {
@@ -73,5 +77,35 @@ describe('Componentes táctiles de una sola mano (teclado numérico y control en
     expect(onUsarTeclado).toHaveBeenCalledTimes(1);
 
     arco.remove();
+  });
+
+  it('renderiza subíndices y superíndices electrotécnicos reales en Ayuda y Panel de Transparencia', async () => {
+    const ayuda = document.createElement('ieba-vista-ayuda') as IebaVistaAyuda;
+    ayuda.destinoActual = 'tablero';
+    document.body.appendChild(ayuda);
+    await ayuda.updateComplete;
+
+    expect(ayuda.shadowRoot?.querySelectorAll('sub').length ?? 0).toBeGreaterThan(10);
+    expect(ayuda.shadowRoot?.querySelectorAll('sup').length ?? 0).toBeGreaterThan(2);
+    expect(ayuda.shadowRoot?.textContent).not.toContain('I_z');
+    expect(ayuda.shadowRoot?.textContent).not.toContain('R_A');
+    ayuda.remove();
+
+    const panel = document.createElement('ieba-panel-transparencia') as IebaPanelTransparencia;
+    panel.entradas = [
+      {
+        titulo: 'Coordinación I_b ≤ I_n ≤ I_z',
+        formula: 'I_z = I_z0 · k_t · k_a;  I²t ≤ k²S²;  R_A · I_Δn ≤ U_L',
+        valoresUsados: [{ nombre: 'I_z', valor: '21,0 A' }],
+        supuestos: ['Verifica Z_s,op con margen 2/3.'],
+      },
+    ];
+    document.body.appendChild(panel);
+    await panel.updateComplete;
+
+    expect(panel.shadowRoot?.querySelectorAll('sub').length ?? 0).toBeGreaterThanOrEqual(8);
+    expect(panel.shadowRoot?.querySelectorAll('sup').length ?? 0).toBeGreaterThanOrEqual(3);
+    expect(panel.shadowRoot?.textContent).not.toContain('I_z');
+    panel.remove();
   });
 });

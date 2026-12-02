@@ -574,7 +574,7 @@ export function evaluarEscenarioCaida(
       ],
       transparencia: {
         titulo: 'Detección de inversión de tensión en contraste de obra',
-        formula: 'ΔV_bruta = V₁ - V₂;  ΔV_tramo = ΔV_bruta - ΔV_aguas_arriba',
+        formula: 'ΔV_bruta = V₁ − V₂;  ΔV_tramo = ΔV_bruta − ΔV_TS',
         valoresUsados: [
           {
             nombre: 'V₁ (origen/vacío)',

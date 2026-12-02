@@ -17,6 +17,7 @@ import {
   iconoGuardar,
   iconoInfo,
 } from '../components/iconos.js';
+import { renderTextoElectrico } from '../components/notacion-electrica.js';
 import '../components/tarjeta-zona.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
@@ -490,7 +491,8 @@ export class IebaVistaCaida extends LitElement {
                       res.resistenciaAparenteOhm && metro
                         ? html`
                             <span>
-                              ${metro.etiquetaImpedanciaAparente.split(' ')[0]} ≈
+                              ${renderTextoElectrico(metro.etiquetaImpedanciaAparente.split(' ')[0] ?? '')}
+                              ≈
                               <strong
                                 >${formatearRangoIntervaloAr(res.resistenciaAparenteOhm, 'Ω')}</strong
                               >
@@ -533,8 +535,16 @@ export class IebaVistaCaida extends LitElement {
                       >
                     </span>
                     <span>
-                      Rango:
-                      <strong>${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong>
+                      ${
+                        res.caidaReactivaCentralV > 0.005
+                          ? html`ΔU<sub>R</sub> ${formatearNumeroAr(res.caidaResistivaCentralV, 2)}
+                              V + ΔU<sub>X</sub> ${formatearNumeroAr(res.caidaReactivaCentralV, 2)}
+                              V`
+                          : html`Rango:
+                              <strong
+                                >${formatearRangoIntervaloAr(res.caidaEsperadaV, 'V')}</strong
+                              >`
+                      }
                     </span>
                   </div>
 
@@ -580,7 +590,7 @@ export class IebaVistaCaida extends LitElement {
               ? html`
                   <div class="aviso-compacto" role="status">
                     ${iconoAdvertencia()}
-                    <span>${alertaImportante}</span>
+                    <span>${renderTextoElectrico(alertaImportante)}</span>
                   </div>
                 `
               : null
@@ -792,7 +802,7 @@ export class IebaVistaCaida extends LitElement {
                                           ...(t.id === 'ninguno' ? { valorAguasArriba: null } : {}),
                                         })}
                                     >
-                                      ${t.label}
+                                      ${renderTextoElectrico(t.label)}
                                     </button>
                                   `,
                                 )}
@@ -819,8 +829,8 @@ export class IebaVistaCaida extends LitElement {
                                         <small>
                                           ${
                                             est.tipoAguasArriba === 'delta_v_ts'
-                                              ? 'ΔV medida en TS (misma carga)'
-                                              : 'Z_L-N en TS (medidor de lazo)'
+                                              ? html`ΔV medida en TS (misma carga)`
+                                              : html`Z<sub>L–N</sub> en TS (medidor de lazo)`
                                           }
                                         </small>
                                         <span>
@@ -1078,7 +1088,9 @@ export class IebaVistaCaida extends LitElement {
                       usarAfinacionTermica: (ev.target as HTMLInputElement).checked,
                     })}
                 />
-                <span>Afinación térmica (θ real con θ₀ e I_máx corregida)</span>
+                <span
+                  >Afinación térmica (θ real con θ<sub>0</sub> e I<sub>máx</sub> corregida)</span
+                >
               </label>
 
               ${
@@ -1090,14 +1102,14 @@ export class IebaVistaCaida extends LitElement {
                           class="m3-field-btn"
                           @click=${() =>
                             this.abrirTeclado(
-                              'Temperatura ambiente θ₀',
+                              'Temperatura ambiente θ0',
                               '°C',
                               est.temperaturaAmbienteAfinacionC,
                               (v) => vm.caidaVm.actualizar({ temperaturaAmbienteAfinacionC: v }),
                               true,
                             )}
                         >
-                          <small>Ambiente θ₀</small>
+                          <small>Ambiente (θ<sub>0</sub>)</small>
                           <span>${formatearNumeroAr(est.temperaturaAmbienteAfinacionC, 0)} °C</span>
                         </button>
 
@@ -1106,7 +1118,7 @@ export class IebaVistaCaida extends LitElement {
                           class="m3-field-btn"
                           @click=${() =>
                             this.abrirTeclado(
-                              'I_máx corregida del tendido',
+                              'Corriente máxima admisible corregida (Imáx)',
                               'A',
                               est.corrienteMaxAdmisibleA,
                               (v) =>
@@ -1115,7 +1127,7 @@ export class IebaVistaCaida extends LitElement {
                                 }),
                             )}
                         >
-                          <small>I_máx correg.</small>
+                          <small>I<sub>máx</sub> corregida</small>
                           <span>${formatearNumeroAr(est.corrienteMaxAdmisibleA, 1)} A</span>
                         </button>
                       </div>
@@ -1152,7 +1164,7 @@ export class IebaVistaCaida extends LitElement {
               class="m3-btn m3-btn-outlined"
               @click=${() => void vm.irATableroDesdeCaida()}
             >
-              Ver térmica
+              Ver I<sub>z</sub> / ITM
             </button>
             <button
               type="button"

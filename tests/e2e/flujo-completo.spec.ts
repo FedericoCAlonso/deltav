@@ -59,10 +59,8 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Boca 1');
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
-    await page.getByRole('button', { name: 'Tierra y Lazo' }).click();
-    await expect(page.locator('ieba-vista-lazo-simple')).toContainText(
-      'Puesta a tierra (Jabalina TT)',
-    );
+    await page.getByRole('button', { name: /PAT \/ Lazo/ }).click();
+    await expect(page.locator('ieba-vista-lazo-simple')).toContainText('Puesta a tierra RA (TT)');
 
     // 3. Fuga / Megóhmetro / Disyuntor: probar fondo >1000 MΩ, pérdida en Neutro-Tierra y probador ID
     await page.getByRole('button', { name: 'Fuga / MΩ' }).click();
@@ -76,11 +74,13 @@ test.describe('Flujo directo de una sola pantalla — Caída ΔV, Lazo Ω, Fuga/
     await page.getByRole('button', { name: /Guardar en informe/ }).click();
 
     await page.getByRole('button', { name: 'Disyuntor', exact: true }).click();
-    await expect(page.locator('ieba-vista-fuga')).toContainText('Prueba de disyuntor 30 mA');
+    await expect(page.locator('ieba-vista-fuga')).toContainText('Ensayo diferencial IΔn = 30 mA');
 
-    // 3b. Tablero: verificar Protección Cable y Térmica, Balance / kVAr y Calor (ΔT)
+    // 3b. Tablero: verificar Coordinación Cable–ITM con subíndices reales, Balance / kVAr y Calor (ΔT)
     await page.getByRole('button', { name: 'Tablero', exact: true }).click();
-    await expect(page.locator('ieba-vista-tablero')).toContainText('Protección Cable y Térmica');
+    await expect(page.locator('ieba-vista-tablero')).toContainText('Coordinación Cable–ITM');
+    await expect(page.locator('ieba-vista-tablero sub').first()).toBeVisible();
+    await expect(page.locator('ieba-vista-tablero')).not.toContainText('I_z');
     await page.getByRole('button', { name: /Balance \/ kVAr/ }).click();
     await expect(page.locator('ieba-vista-tablero')).toContainText('Balance trifásico');
     await page.getByRole('button', { name: /Calor \(ΔT\)/ }).click();

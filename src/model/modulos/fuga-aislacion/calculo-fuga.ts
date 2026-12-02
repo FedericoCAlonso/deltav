@@ -636,7 +636,7 @@ export function evaluarAislacionMegohmetro(
 
   const transparencia: EntradaTransparencia = {
     titulo: 'Contraste de resistencia de aislación (Megóhmetro)',
-    formula: 'R_min_medida = mín(R_L-PE, R_N-PE, R_L-N) vs R_ref editable',
+    formula: 'R_mín = mín(R_L-PE, R_N-PE, R_L-N) vs R_ref editable',
     valoresUsados: [
       { nombre: 'Tensión de ensayo', valor: `${entrada.tensionEnsayoV} V CC` },
       ...paresCargados.map((p) => ({

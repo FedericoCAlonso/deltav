@@ -407,7 +407,7 @@ export class IebaVistaAjustes extends LitElement {
                   'toleranciaRelacionTierraFasePorcentaje',
                 )}
             >
-              <small>Tol. R_PE / R_F</small>
+              <small>Tol. R<sub>PE</sub> / R<sub>F</sub></small>
               <span
                 >±${formatearNumeroAr(ajustes.umbrales.toleranciaRelacionTierraFasePorcentaje, 1)}
                 %</span

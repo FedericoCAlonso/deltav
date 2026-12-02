@@ -118,7 +118,7 @@ export function calcularIncertidumbreInstrumento(
 
   const transparencia: EntradaTransparencia = {
     titulo: 'Incertidumbre del instrumento (GUM Tipo B)',
-    formula: 'EMP = |R|·(% / 100) + dígitos·res; u_inst = EMP / √3; u_cero = deriva_cero / √3',
+    formula: 'EMP = |R|·(% / 100) + dígitos·res;  u_inst = EMP / √3;  u_cero = deriva / √3',
     valoresUsados: [
       { nombre: 'Instrumento', valor: perfil.nombre },
       {

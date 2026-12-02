@@ -18,6 +18,7 @@ import {
   iconoGuardar,
   iconoInfo,
 } from '../components/iconos.js';
+import { renderTextoElectrico } from '../components/notacion-electrica.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
@@ -361,10 +362,11 @@ export class IebaVistaFuga extends LitElement {
             <span class="m3-title-small">
               ${
                 est.submodo === 'pinza'
-                  ? `Disyuntor de ${est.sensibilidadMa} mA`
+                  ? html`Diferencial I<sub>Δn</sub> = ${est.sensibilidadMa} mA`
                   : est.submodo === 'megohmetro'
                     ? `Aislación (${est.tensionEnsayoV} V CC)`
-                    : `Prueba de disyuntor ${est.sensibilidadMa} mA (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Tipo S' : 'General'})`
+                    : html`Ensayo diferencial I<sub>Δn</sub> = ${est.sensibilidadMa} mA
+                        (${est.tipoTemporalDiferencial === 'selectivo_s' ? 'Tipo S' : 'General'})`
               }
             </span>
             ${
@@ -416,14 +418,16 @@ export class IebaVistaFuga extends LitElement {
               : null
           }
 
-          <p class="m3-body">${resumenActual}</p>
+          <p class="m3-body">${renderTextoElectrico(resumenActual)}</p>
 
           ${hipotesisActuales.map(
             (h) => html`
               <div class="hipotesis">
-                <strong>${h.titulo}</strong>
-                <p class="m3-body">${h.explicacion}</p>
-                <p class="siguiente">Siguiente medición: ${h.siguienteMedicion}</p>
+                <strong>${renderTextoElectrico(h.titulo)}</strong>
+                <p class="m3-body">${renderTextoElectrico(h.explicacion)}</p>
+                <p class="siguiente">
+                  Siguiente medición: ${renderTextoElectrico(h.siguienteMedicion)}
+                </p>
               </div>
             `,
           )}
@@ -709,7 +713,7 @@ export class IebaVistaFuga extends LitElement {
 
                     <div class="m3-field-group">
                       <span class="m3-field-label"
-                        >Prueba a mitad de corriente (0,5× — no debe saltar)</span
+                        >Prueba de no-disparo a 0,5 × I<sub>Δn</sub></span
                       >
                       <div class="m3-segmented" role="group" aria-label="Prueba 0,5 IΔn">
                         ${opcionesMedioIn.map(
@@ -735,7 +739,7 @@ export class IebaVistaFuga extends LitElement {
                             vm.fugaVm.actualizar({ tiempo1x0Ms: Math.max(0, v) }),
                           )}
                       >
-                        <small>1× a 0° (ms)</small>
+                        <small>1 × I<sub>Δn</sub> (0°)</small>
                         <span>
                           ${est.tiempo1x0Ms !== null ? `${formatearNumeroAr(est.tiempo1x0Ms, 0)} ms` : 'Cargar'}
                         </span>
@@ -749,7 +753,7 @@ export class IebaVistaFuga extends LitElement {
                             vm.fugaVm.actualizar({ tiempo1x180Ms: Math.max(0, v) }),
                           )}
                       >
-                        <small>1× a 180° (ms)</small>
+                        <small>1 × I<sub>Δn</sub> (180°)</small>
                         <span>
                           ${est.tiempo1x180Ms !== null ? `${formatearNumeroAr(est.tiempo1x180Ms, 0)} ms` : 'Cargar'}
                         </span>
@@ -763,7 +767,7 @@ export class IebaVistaFuga extends LitElement {
                             vm.fugaVm.actualizar({ tiempo5xMs: Math.max(0, v) }),
                           )}
                       >
-                        <small>5× rápido (ms)</small>
+                        <small>5 × I<sub>Δn</sub> (ms)</small>
                         <span>
                           ${est.tiempo5xMs !== null ? `${formatearNumeroAr(est.tiempo5xMs, 0)} ms` : 'Cargar'}
                         </span>

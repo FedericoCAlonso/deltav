@@ -70,6 +70,28 @@ export const RESET_SHADOW_CSS = css`
     font-feature-settings: 'tnum' 1;
   }
 
+  /* Tipografía de fórmulas y subíndices/superíndices electrotécnicos sin deformar el interlineado */
+  sub,
+  sup {
+    font-size: 0.72em;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+    font-weight: 600;
+  }
+
+  sub {
+    bottom: -0.24em;
+  }
+
+  sup {
+    top: -0.44em;
+  }
+
+  .simb-elec {
+    white-space: nowrap;
+  }
+
   /* Superficies / Tarjetas Material 3 */
   .m3-card {
     padding: 16px;

@@ -3,6 +3,7 @@ import type { EntradaTransparencia } from '../../model/core/tipos.js';
 import type { ResultadoInterpretacion } from '../../model/modulos/lazo-caida/interpretacion.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 import { iconoAdvertencia, iconoCheck, iconoError, iconoInfo } from './iconos.js';
+import { renderTextoElectrico } from './notacion-electrica.js';
 
 /**
  * Tarjeta Material 3 de interpretación honesta en tres zonas («Compatible con lo esperado»,
@@ -122,14 +123,15 @@ export class IebaTarjetaZona extends LitElement {
         <div>
           <span class=${`m3-badge ${claseBadge}`}>${icono} ${interp.etiquetaZona}</span>
         </div>
-        <p class="resumen">${interp.resumen}</p>
+        <p class="resumen">${renderTextoElectrico(interp.resumen)}</p>
         ${
           interp.sugerenciaMejora
             ? html`
                 <div class="m3-banner warn">
                   ${iconoAdvertencia()}
                   <span
-                    ><strong>Cómo mejorar la precisión:</strong> ${interp.sugerenciaMejora}</span
+                    ><strong>Cómo mejorar la precisión:</strong>
+                    ${renderTextoElectrico(interp.sugerenciaMejora)}</span
                   >
                 </div>
               `
@@ -138,9 +140,11 @@ export class IebaTarjetaZona extends LitElement {
         ${interp.hipotesis.map(
           (h) => html`
             <div class="hipotesis">
-              <strong>${h.titulo}</strong>
-              <p class="m3-body">${h.explicacion}</p>
-              <p class="siguiente">Siguiente medición: ${h.siguienteMedicion}</p>
+              <strong>${renderTextoElectrico(h.titulo)}</strong>
+              <p class="m3-body">${renderTextoElectrico(h.explicacion)}</p>
+              <p class="siguiente">
+                Siguiente medición: ${renderTextoElectrico(h.siguienteMedicion)}
+              </p>
             </div>
           `,
         )}

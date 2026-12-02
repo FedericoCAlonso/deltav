@@ -16,6 +16,7 @@ import {
   iconoGuardar,
   iconoInfo,
 } from '../components/iconos.js';
+import { renderTextoElectrico } from '../components/notacion-electrica.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
@@ -339,10 +340,10 @@ export class IebaVistaTablero extends LitElement {
             <span class="m3-title-small">
               ${
                 est.submodo === 'cable_itm'
-                  ? 'Protección Cable y Térmica'
+                  ? html`Coordinación Cable–ITM (I<sub>b</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub>)`
                   : est.submodo === 'balance_kvar'
-                    ? 'Balance trifásico y Capacitor'
-                    : 'Calor en bornera (Termografía)'
+                    ? html`Balance trifásico, Neutro (I<sub>N</sub>) y Q<sub>c</sub>`
+                    : html`Termografía en bornera (ΔT)`
               }
             </span>
             <span
@@ -362,10 +363,12 @@ export class IebaVistaTablero extends LitElement {
           <div class="cifra-principal m3-num">
             ${
               est.submodo === 'cable_itm'
-                ? `Cable aguanta ${formatearNumeroAr(rItm.corrienteAdmisibleIzA, 1)} A`
+                ? html`I<sub>z</sub> = ${formatearNumeroAr(rItm.corrienteAdmisibleIzA, 1)} A`
                 : est.submodo === 'balance_kvar'
-                  ? `Desbalance ${formatearNumeroAr(rBal.porcentajeDesequilibrio, 0)} % · ${formatearNumeroAr(rBal.potenciaActivaKw, 1)} kW`
-                  : `Diferencia +${formatearNumeroAr(rTer.deltaTFasesC, 0)} °C (${formatearNumeroAr(est.tempCalienteC, 0)} °C)`
+                  ? html`Desbalance ${formatearNumeroAr(rBal.porcentajeDesequilibrio, 0)} % ·
+                    ${formatearNumeroAr(rBal.potenciaActivaKw, 1)} kW`
+                  : html`ΔT<sub>fases</sub> = +${formatearNumeroAr(rTer.deltaTFasesC, 0)} °C
+                      (${formatearNumeroAr(est.tempCalienteC, 0)} °C)`
             }
           </div>
 
@@ -374,18 +377,21 @@ export class IebaVistaTablero extends LitElement {
               ? html`
                   <div class="pildora m3-num">
                     <span>
-                      Disparo rápido (${est.curvaItm}):
-                      <strong>${formatearNumeroAr(rItm.corrienteDisparoMagneticoIaA, 0)} A</strong>
+                      Disparo mag. (${est.curvaItm}):
+                      <strong
+                        >I<sub>a</sub> = ${formatearNumeroAr(rItm.corrienteDisparoMagneticoIaA, 0)}
+                        A</strong
+                      >
                     </span>
                     <span>
-                      Lazo máx.:
+                      Z<sub>s,op</sub> (2/3):
                       <strong>≤ ${formatearNumeroAr(rItm.zLazoMaxOperativaOhm, 2)} Ω</strong>
                     </span>
                     ${
                       rItm.corrienteCortoFinLineaA !== null
                         ? html`
                             <span>
-                              Corto fin:
+                              I<sub>k,fin</sub>:
                               <strong
                                 >≈ ${formatearNumeroAr(rItm.corrienteCortoFinLineaA, 0)} A</strong
                               >
@@ -399,11 +405,11 @@ export class IebaVistaTablero extends LitElement {
                 ? html`
                     <div class="pildora m3-num">
                       <span>
-                        Neutro esperado:
+                        I<sub>N</sub> esperada (50 Hz):
                         <strong>${formatearNumeroAr(rBal.iNeutroTeorica50HzA, 1)} A</strong>
                       </span>
                       <span>
-                        Capacitor sugerido:
+                        Compensación Q<sub>c</sub>:
                         <strong>${formatearNumeroAr(rBal.potenciaCapacitivaKvar, 2)} kVAr</strong>
                       </span>
                     </div>
@@ -411,25 +417,27 @@ export class IebaVistaTablero extends LitElement {
                 : html`
                     <div class="pildora m3-num">
                       <span>
-                        Sobre ambiente:
+                        ΔT<sub>amb</sub>:
                         <strong>+${formatearNumeroAr(rTer.deltaTAmbienteC, 0)} °C</strong>
                       </span>
                       <span>
-                        Uso del cable:
+                        Carga I / I<sub>ref</sub>:
                         <strong>${formatearNumeroAr(rTer.porcentajeCarga, 0)} %</strong>
                       </span>
                     </div>
                   `
           }
 
-          <p class="m3-body">${resumen}</p>
+          <p class="m3-body">${renderTextoElectrico(resumen)}</p>
 
           ${hipotesis.map(
             (h) => html`
               <div class="hipotesis">
-                <strong>${h.titulo}</strong>
-                <p class="m3-body">${h.explicacion}</p>
-                <p class="siguiente">Siguiente verificación: ${h.siguienteMedicion}</p>
+                <strong>${renderTextoElectrico(h.titulo)}</strong>
+                <p class="m3-body">${renderTextoElectrico(h.explicacion)}</p>
+                <p class="siguiente">
+                  Siguiente verificación: ${renderTextoElectrico(h.siguienteMedicion)}
+                </p>
               </div>
             `,
           )}
@@ -464,10 +472,17 @@ export class IebaVistaTablero extends LitElement {
           <p class="guia-modo">
             ${
               est.submodo === 'cable_itm'
-                ? 'Elegí el calibre de la térmica, tu corriente de carga y lo que aguanta el cable: comprueba si protege bien.'
+                ? html`Verifica I<sub>b</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub> (corriente de carga,
+                    calibre ITM y corriente admisible corregida del cable) y el lazo Z<sub
+                      >s,op</sub
+                    >
+                    para disparo magnético.`
                 : est.submodo === 'balance_kvar'
-                  ? 'Cargá la corriente de L1, L2 y L3: calcula el desbalance, el neutro esperado (alerta 3º armónico) y el capacitor kVAr.'
-                  : 'Compará un borne caliente contra otra fase sana y la corriente real para diferenciar borne flojo de sobrecarga.'
+                  ? html`Calcula el desbalance entre L1, L2 y L3, la corriente esperada en Neutro
+                      (I<sub>N</sub>) para detectar 3º armónico y el capacitor Q<sub>c</sub>
+                      (kVAr).`
+                  : html`Compara la temperatura del borne (T<sub>caliente</sub>) frente a una fase
+                    sana y la corriente de carga para distinguir borne flojo de sobrecarga.`
             }
           </p>
 
@@ -509,13 +524,13 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Corriente de carga del circuito',
+                          'Corriente de carga (Ib)',
                           'A',
                           est.corrienteProyectoIbA,
                           (v) => vm.tableroVm.actualizar({ corrienteProyectoIbA: Math.max(0, v) }),
                         )}
                     >
-                      <small>Corriente de carga</small>
+                      <small>Carga (I<sub>b</sub>)</small>
                       <span>${formatearNumeroAr(est.corrienteProyectoIbA, 1)} A</span>
                     </button>
 
@@ -524,7 +539,7 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Máx. del cable en tabla (AEA 90364)',
+                          'Ampacidad base de tabla (Iz0 — AEA 90364)',
                           'A',
                           est.ampacidadBaseIz0A,
                           (v) =>
@@ -535,7 +550,7 @@ export class IebaVistaTablero extends LitElement {
                         )}
                     >
                       <small>
-                        Máx. cable (${est.iz0VerificadaUsuario ? 'verif.' : 'a verif. AEA'})
+                        I<sub>z0</sub> (${est.iz0VerificadaUsuario ? 'verif.' : 'a verif. AEA'})
                       </small>
                       <span>${formatearNumeroAr(est.ampacidadBaseIz0A, 1)} A</span>
                     </button>
@@ -545,7 +560,7 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Corrección por temperatura',
+                          'Factor de corrección por temperatura (kt)',
                           '',
                           est.factorTemperaturaKt,
                           (v) =>
@@ -554,7 +569,7 @@ export class IebaVistaTablero extends LitElement {
                             }),
                         )}
                     >
-                      <small>Corrección temp.</small>
+                      <small>Factor temp. (k<sub>t</sub>)</small>
                       <span>${formatearNumeroAr(est.factorTemperaturaKt, 2)}</span>
                     </button>
 
@@ -563,7 +578,7 @@ export class IebaVistaTablero extends LitElement {
                       class="m3-field-btn"
                       @click=${() =>
                         this.abrirTeclado(
-                          'Corrección por cables juntos',
+                          'Factor de agrupamiento (ka)',
                           '',
                           est.factorAgrupamientoKa,
                           (v) =>
@@ -572,7 +587,7 @@ export class IebaVistaTablero extends LitElement {
                             }),
                         )}
                     >
-                      <small>Cables juntos</small>
+                      <small>Agrupamiento (k<sub>a</sub>)</small>
                       <span>${formatearNumeroAr(est.factorAgrupamientoKa, 2)}</span>
                     </button>
                   </div>
@@ -606,7 +621,9 @@ export class IebaVistaTablero extends LitElement {
                   }
 
                   <details class="afinar">
-                    <summary>Cortocircuito en fin de línea y sección del cable</summary>
+                    <summary>
+                      Cortocircuito en fin de línea (Z<sub>s</sub>) y sección del cable
+                    </summary>
                     <div class="afinar-cuerpo">
                       <div class="chips-fila" role="group" aria-label="Sección del cable">
                         ${SECCIONES_COMERCIALES_IEC_MM2.map(
@@ -627,7 +644,7 @@ export class IebaVistaTablero extends LitElement {
                           class="m3-field-btn"
                           @click=${() =>
                             this.abrirTeclado(
-                              'Z_s fin de línea (para I_k y adiabático)',
+                              'Impedancia de lazo en fin de línea (Zs)',
                               'Ω',
                               est.zLazoFinLineaOhm,
                               (v) =>
@@ -636,7 +653,7 @@ export class IebaVistaTablero extends LitElement {
                                 }),
                             )}
                         >
-                          <small>Z_s fin de línea</small>
+                          <small>Z<sub>s</sub> fin de línea</small>
                           <span>
                             ${
                               est.zLazoFinLineaOhm !== null
@@ -673,7 +690,7 @@ export class IebaVistaTablero extends LitElement {
                             vm.tableroVm.actualizar({ iL1A: Math.max(0, v) }),
                           )}
                       >
-                        <small>Fase L1</small>
+                        <small>I<sub>L1</sub></small>
                         <span>${formatearNumeroAr(est.iL1A, 1)} A</span>
                       </button>
                       <button
@@ -684,7 +701,7 @@ export class IebaVistaTablero extends LitElement {
                             vm.tableroVm.actualizar({ iL2A: Math.max(0, v) }),
                           )}
                       >
-                        <small>Fase L2</small>
+                        <small>I<sub>L2</sub></small>
                         <span>${formatearNumeroAr(est.iL2A, 1)} A</span>
                       </button>
                       <button
@@ -695,7 +712,7 @@ export class IebaVistaTablero extends LitElement {
                             vm.tableroVm.actualizar({ iL3A: Math.max(0, v) }),
                           )}
                       >
-                        <small>Fase L3</small>
+                        <small>I<sub>L3</sub></small>
                         <span>${formatearNumeroAr(est.iL3A, 1)} A</span>
                       </button>
                     </div>
@@ -706,13 +723,13 @@ export class IebaVistaTablero extends LitElement {
                         class="m3-field-btn"
                         @click=${() =>
                           this.abrirTeclado(
-                            'Corriente Neutro (pinza True-RMS)',
+                            'Corriente en Neutro (pinza True-RMS)',
                             'A',
                             est.iNeutroMedidaA,
                             (v) => vm.tableroVm.actualizar({ iNeutroMedidaA: Math.max(0, v) }),
                           )}
                       >
-                        <small>Neutro medido (pinza)</small>
+                        <small>I<sub>N</sub> medida (True-RMS)</small>
                         <span>
                           ${
                             est.iNeutroMedidaA !== null
@@ -818,13 +835,13 @@ export class IebaVistaTablero extends LitElement {
                         class="m3-field-btn"
                         @click=${() =>
                           this.abrirTeclado(
-                            'Calibre de térmica o máx. del cable',
+                            'Corriente de referencia (In o Iz)',
                             'A',
                             est.corrienteRefTermoA,
                             (v) => vm.tableroVm.actualizar({ corrienteRefTermoA: Math.max(1, v) }),
                           )}
                       >
-                        <small>Máx. cable / térmica</small>
+                        <small>I<sub>ref</sub> (I<sub>n</sub> / I<sub>z</sub>)</small>
                         <span>${formatearNumeroAr(est.corrienteRefTermoA, 0)} A</span>
                       </button>
                     </div>

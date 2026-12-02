@@ -12,6 +12,7 @@ import type {
 import type { AppViewModel } from '../../viewmodel/app-vm.js';
 import type { EstadoInformeVm } from '../../viewmodel/informe-vm.js';
 import { iconoAdvertencia, iconoCheck, iconoCopiar, iconoError } from '../components/iconos.js';
+import { renderTextoElectrico } from '../components/notacion-electrica.js';
 import { RESET_SHADOW_CSS } from '../styles/shadow-reset.js';
 
 /**
@@ -565,9 +566,9 @@ export class IebaVistaInforme extends LitElement {
                           : html`<span class="m3-badge tonal">Diseño</span>`
                       }
                     </div>
-                    <div class="valor m3-num">${item.valorPrincipal}</div>
-                    <p class="m3-body">${item.datosEntrada}</p>
-                    <p class="m3-body">${item.conclusion}</p>
+                    <div class="valor m3-num">${renderTextoElectrico(item.valorPrincipal)}</div>
+                    <p class="m3-body">${renderTextoElectrico(item.datosEntrada)}</p>
+                    <p class="m3-body">${renderTextoElectrico(item.conclusion)}</p>
                     <div class="trazabilidad">
                       <span class="chip-meta">${etiquetaTipoEntradaInforme(item.tipo)}</span>
                       ${
@@ -583,7 +584,11 @@ export class IebaVistaInforme extends LitElement {
                     </div>
                     ${
                       item.advertenciasCampo && item.advertenciasCampo.length > 0
-                        ? html` <div class="aviso-item">${item.advertenciasCampo[0]}</div> `
+                        ? html`
+                            <div class="aviso-item">
+                              ${renderTextoElectrico(item.advertenciasCampo[0] ?? '')}
+                            </div>
+                          `
                         : null
                     }
                     <div class="pie-item">
